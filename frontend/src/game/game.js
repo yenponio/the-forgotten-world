@@ -1,4 +1,4 @@
-import { drawSprite } from './sprites.js';
+import { drawSprite, ICON_COLORS } from './sprites.js';
 import { sfx } from './sfx.js';
 import { disc, treeSprites, TREE_BASE_X, TREE_BASE_Y } from './art.js';
 import { drawOutlined, DEFAULT_LOOK, CANVAS_W, CANVAS_H, PAD_X, CH } from './character.js';
@@ -24,6 +24,21 @@ const SWING = 0.3;
 export const MAX_ENERGY = 100;
 const DOOR = { tx: HOUSE.x + 1, ty: HOUSE.y + HOUSE.h - 1 };
 const SHOP_DOOR = { tx: SHOP.x + 1, ty: SHOP.y + SHOP.h - 1 };
+const PLACE_OK = new Set(['g', 'f', 's', 'p', 'q', 'e', 'c']);
+
+// ---- house interior (room coordinates in tiles; walls are rows 0-1 and 7)
+const ROOM_W = 10, ROOM_H = 8, ROOM_DOOR = 4;
+const FURNITURE = [
+  { id: 'bed', x: 1, y: 2, w: 1, h: 2 },
+  { id: 'stand', x: 2, y: 2, w: 1, h: 1 },
+  { id: 'counter', x: 5, y: 2, w: 2, h: 1 },
+  { id: 'shelf', x: 8, y: 2, w: 1, h: 1 },
+  { id: 'table', x: 6, y: 4, w: 2, h: 1 },
+  { id: 'plant', x: 9, y: 6, w: 1, h: 1 },
+  { id: 'plant', x: 0, y: 6, w: 1, h: 1 },
+];
+const BED_SPOT = { x: 2 * 16 + 8, y: 3 * 16 + 14, dir: 'left' };
+const furnAt = (tx, ty) => FURNITURE.find((f) => tx >= f.x && tx < f.x + f.w && ty >= f.y && ty < f.y + f.h);
 
 // grass colours per season: [base A, base B, blade dark, blade light]
 const GRASS = {
@@ -135,7 +150,20 @@ export class Game {
       if (k === ' ') this.actionUp();
       else this.keys.delete(k);
     };
-    this.onDown = (e) => { e.preventDefault(); if (!this.paused) this.actionDown(); };
+    this.onDown = (e) => {
+      e.preventDefault();
+      if (this.paused) return;
+      if (this.indoors && this.state === 'walk') {
+        const r = canvas.getBoundingClientRect();
+        const mx = ((e.clientX - r.left) / r.width) * W + this.cam.x, my = ((e.clientY - r.top) / r.height) * H + this.cam.y;
+        const bed = FURNITURE[0];
+        if (mx >= bed.x * T && mx < (bed.x + bed.w) * T && my >= bed.y * T - 6 && my < (bed.y + bed.h) * T) {
+          this.hooks.onUse?.('bed');
+          return;
+        }
+      }
+      this.actionDown();
+    };
     this.onUp = () => this.actionUp();
     this.onWheel = (e) => {
       e.preventDefault();
@@ -182,7 +210,7 @@ export class Game {
   }
 
   snapshot() {
-    return { minutes: this.minutes, x: Math.round(this.p.x), y: Math.round(this.p.y), dir: this.p.dir, tool: this.tool, energy: Math.round(this.energy) };
+    return { minutes: this.minutes, x: Math.round(this.p.x), y: Math.round(this.p.y), dir: this.p.dir, tool: this.tool, energy: Math.round(this.energy), indoors: !!this.indoors };
   }
 
   restore(s) {
@@ -190,7 +218,8 @@ export class Game {
     this.minutes = s.minutes ?? 360;
     this.energy = s.energy ?? MAX_ENERGY;
     this.hooks.onEnergy?.(this.energy);
-    if (this.canStand(s.x, s.y)) { Object.assign(this.p, { x: s.x, y: s.y, dir: s.dir || 'down' }); this.camSnap = true; }
+    if (s.indoors) { this.indoors = true; Object.assign(this.p, { x: s.x, y: s.y, dir: s.dir || 'down' }); if (!this.canStandIn(s.x, s.y)) Object.assign(this.p, BED_SPOT); }
+    else if (this.canStand(s.x, s.y)) { this.indoors = false; Object.assign(this.p, { x: s.x, y: s.y, dir: s.dir || 'down' }); this.camSnap = true; }
     if (TOOLS.includes(s.tool)) { this.tool = s.tool; this.hooks.onTool?.(s.tool); }
     this.hooks.onClock(this.minutes - (this.minutes % 10));
   }
@@ -215,6 +244,24 @@ export class Game {
   setSeason(s) { if (s !== this.season) { this.season = s; this.trees = treeSprites(s); } }
   setRod(n) { this.rodLevel = n || 0; }
   setNpcMarks(m) { this.npcMarks = m || {}; }
+  setObjects(list) {
+    this.objects = list || [];
+    this.objAtMap = new Map(this.objects.map((o) => [o.x + ',' + o.y, o]));
+  }
+  objAt(tx, ty) { return this.objAtMap?.get(tx + ',' + ty); }
+  startPlace(kind) { if (this.indoors) { this.hooks.onToast?.('Go outside to place things.'); return; } this.placing = kind; this.hooks.onToast?.('SPACE to place · ESC to cancel'); }
+  cancelPlace() { this.placing = null; }
+  canPlace(tx, ty) {
+    const t = tile(tx, ty);
+    if (!PLACE_OK.has(t) || this.objAt(tx, ty)) return false;
+    const pt = [Math.floor(this.p.x / T), Math.floor((this.p.y - 2) / T)];
+    if (pt[0] === tx && pt[1] === ty) return false;
+    if (tx === DOOR.tx && ty === DOOR.ty + 1) return false;
+    if (ty === SHOP_DOOR.ty + 1 && tx >= SHOP.x && tx < SHOP.x + SHOP.w) return false;
+    if (Math.abs(tx - BIN.x) + Math.abs(ty - BIN.y) <= 1) return false;
+    if (this.npcs.some((n) => Math.floor(n.x / T) === tx && Math.floor((n.y - 2) / T) === ty)) return false;
+    return true;
+  }
   faceNpc(id) {
     const n = this.npcs.find((q) => q.id === id);
     if (!n) return;
@@ -287,17 +334,76 @@ export class Game {
     this.weather = weather;
     this.minutes = 360;
     this.dayEnding = false;
-    Object.assign(this.p, START, { dir: 'down' });
-    this.camSnap = true;
     this.cancelLine();
     if (changes) this.loadWorld(changes);
+    this.wakeAtHome();
+  }
+  wakeAtHome() {
+    this.indoors = true;
+    this.placing = null;
+    Object.assign(this.p, BED_SPOT);
+    this.area = 'Your House'; this.hooks.onArea?.(this.area);
+  }
+  enterHouse() {
+    this.indoors = true;
+    this.placing = null;
+    Object.assign(this.p, { x: ROOM_DOOR * T + 8, y: 7 * T + 4, dir: 'up' });
+    this.area = 'Your House'; this.hooks.onArea?.(this.area);
+    sfx.click();
+  }
+  exitHouse() {
+    this.hooks.onEvent?.('exit');
+    this.indoors = false;
+    Object.assign(this.p, { x: DOOR.tx * T + 8, y: (DOOR.ty + 1) * T + 10, dir: 'down' });
+    this.camSnap = true;
+    sfx.click();
+  }
+  canStandIn(x, y) {
+    return [[x - 4, y - 3], [x + 4, y - 3], [x - 4, y], [x + 4, y]].every(([a, b]) => {
+      const tx = Math.floor(a / T), ty = Math.floor(b / T);
+      if (tx < 0 || tx >= ROOM_W) return false;
+      if (ty === 7) return tx === ROOM_DOOR;
+      return ty >= 2 && ty < 7 && !furnAt(tx, ty);
+    });
+  }
+  updateIndoor(dt) {
+    const p = this.p, k = this.keys;
+    let dx = (k.has('d') || k.has('arrowright') ? 1 : 0) - (k.has('a') || k.has('arrowleft') ? 1 : 0);
+    let dy = (k.has('s') || k.has('arrowdown') ? 1 : 0) - (k.has('w') || k.has('arrowup') ? 1 : 0);
+    p.moving = !!(dx || dy);
+    if (p.moving) {
+      if (dx && dy) { dx *= 0.707; dy *= 0.707; }
+      p.dir = dx ? (dx < 0 ? 'left' : 'right') : dy < 0 ? 'up' : 'down';
+      const sp = 60 * dt;
+      if (this.canStandIn(p.x + dx * sp, p.y)) p.x += dx * sp;
+      if (this.canStandIn(p.x, p.y + dy * sp) || p.y + dy * sp > 7 * T + 8) p.y += dy * sp;
+      p.anim += dt;
+    }
+    if (p.moving) this.hooks.onEvent?.('move');
+    if (p.y > 7 * T + 12) { this.exitHouse(); return; }
+    const [fx, fy] = this.facingTile();
+    const f = furnAt(fx, fy);
+    const near = f?.id === 'bed' ? 'bed' : null;
+    if (near !== this.interact) { this.interact = near; this.hooks.onInteract?.(near); }
   }
   setState(s) { this.state = s; this.hooks.onState?.(s, this.tool); }
 
   // ---------------------------------------------------------------- input
   actionDown() {
     this.holding = true;
+    if (this.state === 'walk' && this.indoors) {
+      this.holding = false;
+      if (this.interact) this.hooks.onUse?.(this.interact);
+      return;
+    }
     if (this.state === 'walk') {
+      if (this.placing) {
+        this.holding = false;
+        const [tx, ty] = this.facingTile();
+        if (this.canPlace(tx, ty)) { sfx.thud(); this.hooks.onPlace?.(this.placing, tx, ty); this.placing = null; }
+        else { sfx.fail(); this.hooks.onToast?.("Can't place that here."); }
+        return;
+      }
       if (this.interact) { this.holding = false; this.hooks.onUse?.(this.interact); return; }
       if (this.energy < 2) { sfx.thud(); this.hooks.onToast('Too tired... eat something or go to bed.'); return; }
       if (this.tool === 'rod') { this.power = 0; this.powerDir = 1; this.setState('charge'); }
@@ -361,6 +467,7 @@ export class Game {
 
     if (this.tool === 'axe') {
       if (TREES.has(c)) {
+        this.hooks.onEvent?.('chop');
         sfx.chop();
         this.shake.set(key, 0.25);
         this.burst(cx, cy - 6, ['#2a6a30', '#3c8a3a', '#5fb050'], 6);
@@ -378,6 +485,7 @@ export class Game {
         sfx.mine(); this.hooks.onToast('Use the pickaxe on rocks.');
       }
     } else if (this.tool === 'pick') {
+      if (c === 'r' || c === 'O') this.hooks.onEvent?.('mine');
       if (c === 'r') {
         sfx.mine();
         this.shake.set(key, 0.2);
@@ -409,6 +517,7 @@ export class Game {
   }
 
   cast() {
+    this.hooks.onEvent?.('cast');
     const [vx, vy] = DIRS[this.p.dir];
     const dist = 20 + this.power * 100;
     const [sx, sy] = this.rodTip();
@@ -477,6 +586,7 @@ export class Game {
   }
 
   succeed(perfect) {
+    this.hooks.onEvent?.('catch');
     const p = this.pending;
     this.showFish = p.fish;
     this.showT = 1.6;
@@ -534,6 +644,7 @@ export class Game {
     const p = this.p;
     switch (this.state) {
       case 'walk': {
+        if (this.indoors) { this.updateIndoor(dt); break; }
         const k = this.keys;
         let dx = (k.has('d') || k.has('arrowright') ? 1 : 0) - (k.has('a') || k.has('arrowleft') ? 1 : 0);
         let dy = (k.has('s') || k.has('arrowdown') ? 1 : 0) - (k.has('w') || k.has('arrowup') ? 1 : 0);
@@ -555,9 +666,13 @@ export class Game {
         const ax = p.x + vx * 10, ay = p.y - 4 + vy * 10;
         const npc = this.npcs.find((n) => Math.hypot(n.x - ax, n.y - 5 - ay) < 13);
         if (npc) near = 'npc:' + npc.id;
-        else if (p.dir === 'up' && fx === DOOR.tx && fy === DOOR.ty) near = 'bed';
+        else if (p.dir === 'up' && fx === DOOR.tx && fy === DOOR.ty) near = 'door';
         else if (p.dir === 'up' && fy === SHOP_DOOR.ty && fx >= SHOP.x && fx < SHOP.x + SHOP.w) near = 'shop';
         else if (tile(fx, fy) === 'X') near = 'bin';
+        else if (this.objAt(fx, fy)) near = 'obj:' + this.objAt(fx, fy).id;
+        if (this.placing) near = null;
+        // walking into your own front door goes inside
+        if (near === 'door' && p.moving && !this.placing) { this.enterHouse(); break; }
         if (near !== this.interact) { this.interact = near; this.hooks.onInteract?.(near); }
 
         // pick up forage by walking over it
@@ -650,6 +765,12 @@ export class Game {
 
   updateCam(dt) {
     const p = this.p;
+    if (this.indoors) {
+      this.cam.x = -Math.floor((W - ROOM_W * T) / 2);
+      this.cam.y = -Math.floor((H - ROOM_H * T) / 2);
+      this.camSnap = true;
+      return;
+    }
     // smooth follow camera
     const tx = clamp(p.x - W / 2, 0, Math.max(0, WORLD_W - W));
     const ty = clamp(p.y - 8 - H / 2, 0, Math.max(0, WORLD_H - H));
@@ -668,13 +789,16 @@ export class Game {
 
   canStand(x, y) {
     if (x < 4 || x > WORLD_W - 4 || y < 4 || y > WORLD_H) return false;
-    return [[x - 4, y - 3], [x + 4, y - 3], [x - 4, y], [x + 4, y]].every(([a, b]) => WALK.has(tileAt(a, b)));
+    return [[x - 4, y - 3], [x + 4, y - 3], [x - 4, y], [x + 4, y]].every(
+      ([a, b]) => WALK.has(tileAt(a, b)) && !this.objAt(Math.floor(a / T), Math.floor(b / T)),
+    );
   }
 
   // ---------------------------------------------------------------- draw
   draw() {
     const c = this.ctx, cam = this.cam;
     c.imageSmoothingEnabled = false;
+    if (this.indoors) { this.drawIndoor(); return; }
     c.save();
     c.translate(-cam.x, -cam.y);
 
@@ -700,6 +824,11 @@ export class Game {
       objs.push({ y: n.y, draw: () => this.drawNpc(n) });
     }
     objs.push({ y: (SHOP.y + SHOP.h) * T - 1, draw: () => this.drawShop() });
+    for (const o of this.objects || []) {
+      const ox = o.x * T - this.cam.x, oy = o.y * T - this.cam.y;
+      if (ox < -32 || ox > W + 16 || oy < -32 || oy > H + 32) continue;
+      objs.push({ y: o.y * T + 14, draw: () => this.drawObject(o) });
+    }
     for (const f of this.forage) {
       if (f.x < cam.x - 16 || f.x > cam.x + W + 16 || f.y < cam.y - 16 || f.y > cam.y + H + 16) continue;
       objs.push({ y: f.y - 8, draw: () => this.drawForage(f) });
@@ -753,10 +882,21 @@ export class Game {
         c.strokeRect(tx * T - cam.x + 0.5, ty * T - cam.y + 0.5, 15, 15);
       }
     }
+    if (this.state === 'walk' && this.placing) {
+      const [tx, ty] = this.facingTile();
+      const ok = this.canPlace(tx, ty);
+      c.save();
+      c.globalAlpha = 0.55;
+      drawSprite(c, this.placing, ICON_COLORS[this.placing], tx * T - this.cam.x + 2, ty * T - this.cam.y + 4);
+      c.globalAlpha = 1;
+      c.strokeStyle = ok ? '#6aff6a' : '#ff5a4a'; c.lineWidth = 1;
+      c.strokeRect(tx * T - this.cam.x + 0.5, ty * T - this.cam.y + 0.5, 15, 15);
+      c.restore();
+    }
     if (this.state === 'walk' && this.interact) {
       c.strokeStyle = 'rgba(255,240,160,0.9)';
       if (this.interact.startsWith('npc:')) { /* name tag shows instead */ }
-      else if (this.interact === 'bed') c.strokeRect(DOOR.tx * T - cam.x + 3.5, DOOR.ty * T - cam.y - 2.5, 11, 18);
+      else if (this.interact === 'door') c.strokeRect(DOOR.tx * T - cam.x + 3.5, DOOR.ty * T - cam.y - 2.5, 11, 18);
       else if (this.interact === 'shop') c.strokeRect(SHOP.x * T + 25 - cam.x + 0.5, (SHOP.y + SHOP.h) * T - 22 - cam.y + 0.5, 14, 21);
       else c.strokeRect(BIN.x * T - cam.x + 0.5, BIN.y * T - cam.y + 0.5, 15, 15);
     }
@@ -778,6 +918,120 @@ export class Game {
       this.drawMinigame();
     }
     if (this.showMap) this.drawMinimap();
+  }
+
+  drawIndoor() {
+    const c = this.ctx, cam = this.cam, h = this.minutes / 60;
+    c.fillStyle = '#1a1210'; c.fillRect(0, 0, W, H);
+    c.save();
+    c.translate(-cam.x, -cam.y);
+    const RW = ROOM_W * T;
+    // floor planks
+    for (let ty = 2; ty < 7; ty++)
+      for (let tx = 0; tx < ROOM_W; tx++) {
+        const x = tx * T, y = ty * T;
+        c.fillStyle = (tx + ty) % 2 ? '#b97a45' : '#b47442'; c.fillRect(x, y, T, T);
+        c.fillStyle = '#9a6036'; c.fillRect(x, y + 7, T, 1); c.fillRect(x, y + 15, T, 1);
+        c.fillRect(x + ((tx * 7 + ty * 3) % 12) + 2, y, 1, 7); c.fillRect(x + ((tx * 5 + ty * 11) % 12) + 2, y + 8, 1, 7);
+        c.fillStyle = '#c98a52'; c.fillRect(x + 1, y + 1, 4, 1); c.fillRect(x + 8, y + 9, 4, 1);
+      }
+    // door mat + doorway
+    c.fillStyle = '#b97a45'; c.fillRect(ROOM_DOOR * T, 7 * T, T, T);
+    c.fillStyle = '#7a2a2a'; c.fillRect(ROOM_DOOR * T + 1, 6 * T + 9, 14, 6);
+    c.fillStyle = '#a84a3a'; c.fillRect(ROOM_DOOR * T + 2, 6 * T + 10, 12, 4);
+    // rug
+    c.fillStyle = '#4a6aa8'; c.fillRect(2 * T + 4, 4 * T + 2, 3 * T, 2 * T - 4);
+    c.fillStyle = '#6a8ac8'; c.fillRect(2 * T + 6, 4 * T + 4, 3 * T - 4, 2 * T - 8);
+    c.fillStyle = '#e8d8a0'; for (let i = 0; i < 6; i++) c.fillRect(2 * T + 10 + i * 7, 5 * T - 1, 3, 2);
+    // back wall (rows 0-1)
+    c.fillStyle = '#e8c890'; c.fillRect(0, 0, RW, 2 * T);
+    c.fillStyle = '#dcb878'; for (let x = 4; x < RW; x += 8) c.fillRect(x, 2, 2, 2 * T - 10);
+    c.fillStyle = '#8a5a2e'; c.fillRect(0, 2 * T - 8, RW, 8);
+    c.fillStyle = '#a8703e'; c.fillRect(0, 2 * T - 8, RW, 2);
+    c.fillStyle = '#6b3f1d'; c.fillRect(0, 0, RW, 2);
+    // window showing the sky
+    const sky = h < 6 || h >= 20 ? '#1a2550' : h < 7.5 ? '#f0a080' : h >= 18 ? '#e8885a' : this.weather === 'rain' ? '#8a9ab0' : '#7ac8f0';
+    for (const wx of [3 * T + 4, 7 * T + 6]) {
+      c.fillStyle = '#6b3f1d'; c.fillRect(wx - 1, 4, 20, 16);
+      c.fillStyle = sky; c.fillRect(wx + 1, 6, 16, 12);
+      if (h < 6 || h >= 20) { c.fillStyle = '#fff8c0'; c.fillRect(wx + 12, 8, 2, 2); c.fillRect(wx + 4, 12, 1, 1); }
+      c.fillStyle = '#6b3f1d'; c.fillRect(wx + 8, 6, 2, 12); c.fillRect(wx + 1, 11, 16, 2);
+      c.fillStyle = '#c84a4a'; c.fillRect(wx - 3, 3, 4, 17); c.fillRect(wx + 17, 3, 4, 17);
+    }
+    // side & bottom walls
+    c.fillStyle = '#6b3f1d';
+    c.fillRect(-4, 0, 4, ROOM_H * T); c.fillRect(RW, 0, 4, ROOM_H * T);
+    c.fillStyle = '#8a5a2e';
+    c.fillRect(-4, 7 * T, ROOM_DOOR * T + 4, T); c.fillRect((ROOM_DOOR + 1) * T, 7 * T, RW - (ROOM_DOOR + 1) * T + 4, T);
+    c.fillStyle = '#a8703e';
+    c.fillRect(-4, 7 * T, ROOM_DOOR * T + 4, 2); c.fillRect((ROOM_DOOR + 1) * T, 7 * T, RW - (ROOM_DOOR + 1) * T + 4, 2);
+
+    // y-sorted furniture + player
+    const objs = FURNITURE.map((f) => ({ y: (f.y + f.h) * T - 1, draw: () => this.drawFurniture(f) }));
+    objs.push({ y: this.p.y, draw: () => this.drawPlayer() });
+    objs.sort((a, b) => a.y - b.y);
+    for (const o of objs) o.draw();
+
+    if (this.interact === 'bed') {
+      c.strokeStyle = 'rgba(255,240,160,0.9)';
+      c.strokeRect(T + 0.5, 2 * T - 5.5, 15, 2 * T + 4);
+    }
+    c.restore();
+    // warm night tint + lamp glow
+    if (h >= 19 || h < 6) {
+      c.save(); c.globalCompositeOperation = 'multiply'; c.globalAlpha = 0.45; c.fillStyle = '#4a4a8a'; c.fillRect(0, 0, W, H); c.restore();
+      c.save(); c.globalCompositeOperation = 'lighter';
+      const lx = 2 * T + 8 - cam.x, ly = 2 * T - cam.y;
+      const g = c.createRadialGradient(lx, ly, 2, lx, ly, 60);
+      g.addColorStop(0, 'rgba(255,190,100,0.45)'); g.addColorStop(1, 'rgba(255,190,100,0)');
+      c.fillStyle = g; c.fillRect(lx - 60, ly - 60, 120, 120); c.restore();
+    }
+  }
+
+  drawFurniture(f) {
+    const c = this.ctx, x = f.x * T, y = f.y * T;
+    if (f.id === 'bed') {
+      c.fillStyle = '#5a3a1e'; c.fillRect(x, y - 6, 16, 38);
+      c.fillStyle = '#8a5a2e'; c.fillRect(x + 1, y - 5, 14, 4);
+      c.fillStyle = '#f6f0e0'; c.fillRect(x + 2, y, 12, 7);
+      c.fillStyle = '#ffffff'; c.fillRect(x + 3, y + 1, 10, 4);
+      c.fillStyle = '#c84a4a'; c.fillRect(x + 1, y + 8, 14, 22);
+      c.fillStyle = '#e86a5a'; c.fillRect(x + 1, y + 8, 14, 3);
+      c.fillStyle = '#a83a3a'; for (let i = 0; i < 3; i++) c.fillRect(x + 1, y + 14 + i * 6, 14, 1);
+      c.fillStyle = '#5a3a1e'; c.fillRect(x, y + 30, 16, 2);
+    } else if (f.id === 'stand') {
+      c.fillStyle = '#6b3f1d'; c.fillRect(x + 2, y + 4, 12, 12);
+      c.fillStyle = '#8a5a2e'; c.fillRect(x + 2, y + 4, 12, 3);
+      c.fillStyle = '#5a3a1e'; c.fillRect(x + 6, y + 10, 4, 1);
+      c.fillStyle = '#e8c870'; c.fillRect(x + 5, y - 4, 6, 5);
+      c.fillStyle = '#a8703e'; c.fillRect(x + 7, y + 1, 2, 3);
+    } else if (f.id === 'counter') {
+      c.fillStyle = '#e8e0d0'; c.fillRect(x, y - 2, 32, 4);
+      c.fillStyle = '#8a5a2e'; c.fillRect(x, y + 2, 32, 14);
+      c.fillStyle = '#6b3f1d'; c.fillRect(x + 15, y + 2, 2, 14); c.fillRect(x + 6, y + 8, 4, 1); c.fillRect(x + 22, y + 8, 4, 1);
+      c.fillStyle = '#4a4a4a'; c.fillRect(x + 20, y - 4, 8, 3);
+      c.fillStyle = '#c84a4a'; c.fillRect(x + 4, y - 5, 5, 4);
+    } else if (f.id === 'shelf') {
+      c.fillStyle = '#6b3f1d'; c.fillRect(x + 1, y - 14, 14, 30);
+      c.fillStyle = '#3d2414'; c.fillRect(x + 2, y - 12, 12, 26);
+      const cols = ['#c84a4a', '#4a7ac8', '#4ab84a', '#e8b84a', '#a84ac8'];
+      for (let r = 0; r < 3; r++) {
+        for (let i = 0; i < 4; i++) { c.fillStyle = cols[(i + r * 2) % 5]; c.fillRect(x + 3 + i * 3, y - 11 + r * 9, 2, 7); }
+        c.fillStyle = '#8a5a2e'; c.fillRect(x + 2, y - 4 + r * 9, 12, 1);
+      }
+    } else if (f.id === 'table') {
+      c.fillStyle = '#6b3f1d'; c.fillRect(x + 3, y + 8, 2, 8); c.fillRect(x + 27, y + 8, 2, 8);
+      c.fillStyle = '#a8703e'; c.fillRect(x + 1, y + 1, 30, 8);
+      c.fillStyle = '#c98a52'; c.fillRect(x + 1, y + 1, 30, 2);
+      c.fillStyle = '#ffffff'; c.fillRect(x + 8, y + 2, 6, 4);
+      c.fillStyle = '#e8d8a0'; c.fillRect(x + 20, y, 4, 5);
+      c.fillStyle = '#e84a6a'; c.fillRect(x + 20, y - 3, 4, 3);
+    } else if (f.id === 'plant') {
+      c.fillStyle = '#a8552e'; c.fillRect(x + 4, y + 8, 8, 8);
+      c.fillStyle = '#c86a3a'; c.fillRect(x + 4, y + 8, 8, 2);
+      c.fillStyle = '#3a8a3a'; c.fillRect(x + 3, y - 2, 10, 10);
+      c.fillStyle = '#5ab84a'; c.fillRect(x + 5, y - 4, 4, 6); c.fillRect(x + 1, y + 2, 4, 3); c.fillRect(x + 10, y, 4, 4);
+    }
   }
 
   drawTile(tx, ty) {
@@ -1096,6 +1350,30 @@ export class Game {
     c.fillStyle = '#6b3f1d'; c.font = '6px monospace'; c.textAlign = 'center'; c.fillText('SHOP', x + 32, y + 3);
   }
 
+  drawObject(o) {
+    const c = this.ctx, x = o.x * T, y = o.y * T;
+    c.fillStyle = 'rgba(0,0,0,0.22)'; c.fillRect(x + 2, y + 13, 12, 2);
+    if (o.kind === 'chest') {
+      drawSprite(c, 'chest', ICON_COLORS.chest, x + 2, y + 6);
+    } else if (o.kind === 'bench') {
+      drawSprite(c, 'bench', ICON_COLORS.bench, x + 3, y + 8);
+    } else if (o.kind === 'campfire') {
+      drawSprite(c, 'campfire', ICON_COLORS.campfire, x + 3, y + 8);
+      for (let i = 0; i < 3; i++) {
+        const fl = Math.sin(this.t * 9 + i * 2.1 + o.x);
+        c.fillStyle = fl > 0.3 ? '#ffe066' : '#ff9a2a';
+        c.fillRect(x + 6 + i * 2, y + 8 - Math.round(fl * 2 + 1), 1, 2);
+      }
+      if (Math.random() < 0.04) this.particles.push({ x: x + 8, y: y + 6, vx: (Math.random() - 0.5) * 6, vy: -14, t: 0, max: 1, col: 'rgba(150,150,150,0.5)', size: 2 });
+    } else if (o.kind === 'lantern') {
+      c.fillStyle = '#3a2a2a'; c.fillRect(x + 7, y - 2, 2, 16); c.fillRect(x + 5, y + 13, 6, 2);
+      c.fillStyle = '#c8733a'; c.fillRect(x + 4, y - 9, 8, 8);
+      const h = this.minutes / 60, lit = h >= 18 || h < 6.5;
+      c.fillStyle = lit ? '#fff3a0' : '#e8c870'; c.fillRect(x + 5, y - 8, 6, 6);
+      c.fillStyle = '#8a4a1a'; c.fillRect(x + 3, y - 10, 10, 2); c.fillRect(x + 7, y - 2, 2, 1);
+    }
+  }
+
   drawForage(f) {
     const c = this.ctx;
     const bob = Math.round(Math.sin(this.t * 2.5 + f.x) * 1);
@@ -1214,6 +1492,15 @@ export class Game {
         g.addColorStop(0, 'rgba(255,180,80,0.35)'); g.addColorStop(1, 'rgba(255,180,80,0)');
         c.globalAlpha = a; c.fillStyle = g; c.fillRect(hx + wx - 20, hy + 10, 48, 48);
       }
+      }
+      for (const o of this.objects || []) {
+        if (o.kind !== 'campfire' && o.kind !== 'lantern') continue;
+        const ox = o.x * T - this.cam.x + 8, oy = o.y * T - this.cam.y + (o.kind === 'lantern' ? -5 : 8);
+        if (ox < -60 || ox > W + 60 || oy < -60 || oy > H + 60) continue;
+        const r = o.kind === 'campfire' ? 40 + Math.sin(this.t * 7 + o.x) * 2 : 34;
+        const g = c.createRadialGradient(ox, oy, 1, ox, oy, r);
+        g.addColorStop(0, 'rgba(255,190,90,0.55)'); g.addColorStop(1, 'rgba(255,170,70,0)');
+        c.globalAlpha = a; c.fillStyle = g; c.fillRect(ox - r, oy - r, r * 2, r * 2);
       }
       if (h >= 19.5 || h < 5) {
         for (const f of this.flies) {

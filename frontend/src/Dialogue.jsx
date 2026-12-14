@@ -19,7 +19,19 @@ function Portrait({ look }) {
 }
 
 // Works out what a villager says, based on their quests.
-export function buildConversation(npc, quests) {
+export function buildConversation(npc, quests, storyIdx = 0) {
+  const c = baseConversation(npc, quests);
+  const chapters = npc.story || [];
+  if (storyIdx < chapters.length && !c.choices.some((x) => x.id === 'accept' || x.id === 'complete')) {
+    c.choices = [
+      { id: 'story', label: `Tell me a story (${storyIdx + 1}/${chapters.length})` },
+      { id: 'close', label: 'Goodbye' },
+    ];
+  }
+  return c;
+}
+
+function baseConversation(npc, quests) {
   const byId = Object.fromEntries(quests.map((q) => [q.id, q]));
   const ids = Object.keys(npc.quests || {});
   const met = ids.some((id) => ['active', 'done'].includes(byId[id]?.status));
@@ -42,8 +54,10 @@ export function buildConversation(npc, quests) {
   return { lines: [...text.waiting, `(${q.title}: ${q.progress}/${q.goal})`], quest: q, choices: [] };
 }
 
-export default function Dialogue({ npc, quests, onChoice, onClose }) {
-  const convo = useMemo(() => buildConversation(npc, quests), [npc]); // eslint-disable-line react-hooks/exhaustive-deps
+export default function Dialogue({ npc, quests, storyIdx = 0, onChoice, onStory, onClose }) {
+  const base = useMemo(() => buildConversation(npc, quests, storyIdx), [npc]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [story, setStory] = useState(null);
+  const convo = story ? { lines: story, choices: [] } : base;
   const [idx, setIdx] = useState(0);
   const [shown, setShown] = useState(0);
   const line = convo.lines[idx] || '';
@@ -85,7 +99,12 @@ export default function Dialogue({ npc, quests, onChoice, onClose }) {
               {convo.choices.map((c) => (
                 <button
                   key={c.id}
-                  onClick={(e) => { e.stopPropagation(); sfx.click(); if (c.id === 'close') onClose(); else onChoice(c.id, convo.quest); }}
+                  onClick={(e) => {
+                    e.stopPropagation(); sfx.click();
+                    if (c.id === 'close') onClose();
+                    else if (c.id === 'story') { setStory(npc.story[storyIdx]); setIdx(0); setShown(0); onStory?.(npc.id); }
+                    else onChoice(c.id, convo.quest);
+                  }}
                 >
                   {c.label}
                 </button>

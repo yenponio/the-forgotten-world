@@ -232,7 +232,7 @@ def new_save():
                 total_caught=0, total_earned=0,
                 resources=dict(wood=0, stone=0, ore=0), world={},
                 name="Farmer", look={}, shipped=[], foraged=[], rod=0,
-                quests={}, quest_start={})
+                quests={}, quest_start={}, crafted={}, objects=[], stories={})
 
 
 def load():
@@ -507,6 +507,94 @@ def buy():
     return jsonify(state=state, energy=item.get("energy", 0))
 
 
+# ---------------------------------------------------------------- crafting
+RECIPES = {
+    "chest": dict(name="Chest", cost=dict(wood=40), desc="Stores up to 36 items."),
+    "campfire": dict(name="Campfire", cost=dict(wood=10, stone=10), desc="Cozy fire that glows at night."),
+    "lantern": dict(name="Copper Lantern", cost=dict(wood=5, ore=3), desc="Lamp post that lights the night."),
+    "bench": dict(name="Stone Bench", cost=dict(stone=20), desc="A nice spot to sit by the water."),
+}
+CHEST_SIZE = 36
+
+
+@app.get("/api/recipes")
+def recipes():
+    return jsonify([dict(id=k, **v) for k, v in RECIPES.items()])
+
+
+@app.post("/api/craft")
+def craft():
+    key = (request.get_json(silent=True) or {}).get("recipe")
+    r = RECIPES.get(key)
+    if not r:
+        return jsonify(error="Unknown recipe."), 400
+    with LOCK:
+        state = load()
+        res = state["resources"]
+        if any(res.get(k, 0) < n for k, n in r["cost"].items()):
+            return jsonify(error="Not enough materials."), 400
+        for k, n in r["cost"].items():
+            res[k] -= n
+        state["crafted"][key] = state["crafted"].get(key, 0) + 1
+        store(state)
+    return jsonify(state)
+
+
+@app.post("/api/place")
+def place():
+    body = request.get_json(silent=True) or {}
+    kind, x, y = body.get("kind"), body.get("x"), body.get("y")
+    if kind not in RECIPES or not isinstance(x, int) or not isinstance(y, int):
+        return jsonify(error="Bad request."), 400
+    with LOCK:
+        state = load()
+        if state["crafted"].get(kind, 0) < 1:
+            return jsonify(error="You don't have one."), 400
+        if any(o["x"] == x and o["y"] == y for o in state["objects"]):
+            return jsonify(error="Something is already there."), 400
+        state["crafted"][kind] -= 1
+        state["objects"].append(dict(id=uuid.uuid4().hex[:8], kind=kind, x=x, y=y, items=[]))
+        store(state)
+    return jsonify(state)
+
+
+@app.post("/api/pickup_obj")
+def pickup_obj():
+    oid = (request.get_json(silent=True) or {}).get("id")
+    with LOCK:
+        state = load()
+        obj = next((o for o in state["objects"] if o["id"] == oid), None)
+        if not obj:
+            return jsonify(error="Not found."), 404
+        if obj["items"]:
+            return jsonify(error="Empty the chest first."), 400
+        state["objects"].remove(obj)
+        state["crafted"][obj["kind"]] = state["crafted"].get(obj["kind"], 0) + 1
+        store(state)
+    return jsonify(state)
+
+
+@app.post("/api/chest")
+def chest():
+    body = request.get_json(silent=True) or {}
+    oid, uid, to = body.get("id"), body.get("uid"), body.get("to")
+    with LOCK:
+        state = load()
+        obj = next((o for o in state["objects"] if o["id"] == oid and o["kind"] == "chest"), None)
+        if not obj:
+            return jsonify(error="Chest not found."), 404
+        src, dst = (state["inventory"], obj["items"]) if to == "chest" else (obj["items"], state["inventory"])
+        item = next((i for i in src if i["uid"] == uid), None)
+        if not item:
+            return jsonify(error="Item not found."), 404
+        if to == "chest" and len(dst) >= CHEST_SIZE:
+            return jsonify(error="The chest is full."), 400
+        src.remove(item)
+        dst.append(item)
+        store(state)
+    return jsonify(state)
+
+
 @app.post("/api/sleep")
 def sleep():
     with LOCK:
@@ -560,7 +648,25 @@ QUESTS = {
                    kind="resource", item="wood", goal=30, reward=250),
     "q_ore": dict(giver="grit", title="Copper Fever", desc="Bring Grit 5 copper ore.",
                   kind="resource", item="ore", goal=5, reward=400),
+    "q_nora": dict(giver="nora", title="A Taste of the Sea", desc="Bring Nora a Red Snapper from the ocean.",
+                   kind="item", item="snapper", goal=1, reward=350),
+    "q_kai": dict(giver="kai", title="Fishing Lessons", desc="Show Kai how it's done: catch 10 fish.",
+                  kind="catch_total", goal=10, reward=400),
+    "q_ivy": dict(giver="ivy", title="Swamp Remedy", desc="Bring Ivy 2 Forest Mushrooms.",
+                  kind="item", item="mushroom", goal=2, reward=220),
 }
+
+
+@app.post("/api/story")
+def story():
+    npc = (request.get_json(silent=True) or {}).get("id")
+    if not isinstance(npc, str):
+        return jsonify(error="Bad request."), 400
+    with LOCK:
+        state = load()
+        state["stories"][npc] = state["stories"].get(npc, 0) + 1
+        store(state)
+    return jsonify(state)
 
 
 def quest_progress(state, qid):

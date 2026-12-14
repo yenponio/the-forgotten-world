@@ -17,6 +17,9 @@ export const HOUSES = [
   { id: 'pip', x: 47, y: 26, w: 3, h: 3, roof: '#e8a03a', wall: '#e8d8b0', trim: '#8a5a1a' },
   { id: 'theo', x: 66, y: 26, w: 3, h: 3, roof: '#4a8a3a', wall: '#b88a5a', trim: '#2a4a1a', chimney: true },
   { id: 'grit', x: 78, y: 15, w: 3, h: 3, roof: '#6a6a7a', wall: '#a89a88', trim: '#3a3a44' },
+  { id: 'nora', x: 27, y: 26, w: 3, h: 3, roof: '#2a5a9a', wall: '#e8e0d0', trim: '#1a3a6a', chimney: true },
+  { id: 'kai', x: 31, y: 26, w: 3, h: 3, roof: '#e8c83a', wall: '#d8b888', trim: '#8a6a1a' },
+  { id: 'ivy', x: 61, y: 26, w: 3, h: 3, roof: '#5a3a6a', wall: '#a8b890', trim: '#2a1a3a', chimney: true },
 ];
 export const HOUSE = HOUSES[0];
 export const SHOP = { x: 14, y: 26, w: 4, h: 3 };
@@ -199,6 +202,12 @@ function build() {
       if (beach && !nextToWater && h < 0.06) g[y][x] = 'P';
     }
   });
+
+  // keep the space right around each house clear of trees, rocks and bushes
+  for (const hs of HOUSES)
+    for (let y = hs.y - 2; y <= hs.y + hs.h; y++)
+      for (let x = hs.x - 1; x <= hs.x + hs.w; x++)
+        if (g[y]?.[x] && 'TPWrb'.includes(g[y][x])) g[y][x] = 'g';
 
   return { g, base };
 }

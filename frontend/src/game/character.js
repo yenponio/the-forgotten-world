@@ -130,7 +130,7 @@ export function drawCharacter(ctx, ox, oy, look, dir = 'down', frame = 0, bob = 
   const PA = pants.c, PAD = shade(PA, -0.25), PAL = shade(PA, 0.2);
   const shoes = pick('shoes', look);
   const SHOE = shoes.c, SHOED = shade(SHOE, -0.35);
-  const EYE = '#231a2a', BLUSH = '#f39a8c', MOUTH = female ? '#d8606a' : '#b8584a';
+  const EYE = '#231a2a', MOUTH = female ? '#d8606a' : '#b8584a';
   const b = bob;
   const dress = shirt.pattern === 'dress';
   const skirt = dress || pants.kind === 'skirt';
@@ -214,18 +214,23 @@ export function drawCharacter(ctx, ox, oy, look, dir = 'down', frame = 0, bob = 
   const hy = -b;
   r(3, 3 + hy, 8, 7, SK); r(2, 4 + hy, 10, 5, SK); r(4, 10 + hy, 6, 1, SKD);
   r(3, 9 + hy, 8, 1, SKD); r(4, 9 + hy, 6, 1, SK);
+  // Terraria-like face: white eyes with a coloured pupil, shading under the hair
+  const IRIS = shade(HC, -0.5);
   if (dir === 'down') {
-    r(4, 6 + hy, 2, 2, EYE); r(8, 6 + hy, 2, 2, EYE);
-    r(4, 6 + hy, 1, 1, '#ffffff'); r(8, 6 + hy, 1, 1, '#ffffff');
-    if (female) { r(3, 6 + hy, 1, 1, EYE); r(10, 6 + hy, 1, 1, EYE); }
-    r(3, 8 + hy, 1, 1, BLUSH); r(10, 8 + hy, 1, 1, BLUSH);
-    r(6, 9 + hy, 2, 1, MOUTH);
-    r(5, 4 + hy, 4, 1, SKL);
+    r(3, 5 + hy, 8, 1, SKD);
+    r(4, 6 + hy, 2, 2, '#ffffff'); r(8, 6 + hy, 2, 2, '#ffffff');
+    r(5, 6 + hy, 1, 2, IRIS); r(8, 6 + hy, 1, 2, IRIS);
+    if (female) { r(4, 6 + hy, 1, 1, EYE); r(9, 6 + hy, 1, 1, EYE); }
+    r(6, 8 + hy, 2, 1, SKD);
+    r(6, 9 + hy, 2, 1, female ? MOUTH : shade(SK, -0.3));
+    r(2, 7 + hy, 1, 2, SKD); r(11, 6 + hy, 1, 3, SKD);
   } else if (side) {
-    r(8, 6 + hy, 2, 2, EYE); r(8, 6 + hy, 1, 1, '#ffffff');
-    if (female) r(10, 6 + hy, 1, 1, EYE);
-    r(10, 8 + hy, 1, 1, BLUSH); r(9, 9 + hy, 1, 1, MOUTH);
-    r(5, 7 + hy, 1, 2, SKD);
+    r(5, 5 + hy, 7, 1, SKD);
+    r(8, 6 + hy, 2, 2, '#ffffff'); r(9, 6 + hy, 1, 2, IRIS);
+    if (female) r(8, 6 + hy, 1, 1, EYE);
+    r(12, 7 + hy, 1, 1, SK); r(12, 8 + hy, 1, 1, SKD);
+    r(10, 9 + hy, 2, 1, female ? MOUTH : shade(SK, -0.3));
+    r(5, 7 + hy, 2, 2, SKD); r(6, 7 + hy, 1, 1, SK);
   }
 
   // ---------------- hair
@@ -238,10 +243,19 @@ export function drawCharacter(ctx, ox, oy, look, dir = 'down', frame = 0, bob = 
     H(5, 1, 3, 1, HL); H(4, 2, 2, 1, HL);
     H(2, 4, 10, 1); H(2, 4, 1, 1, HD); H(11, 4, 1, 1, HD);
   }
+  if (st !== 'mohawk') {
+    // ragged top edge and a darker under-layer, like Terraria hair
+    H(2, 1, 1, 1, HD); H(11, 1, 1, 1, HD); H(3, 0, 1, 1, HD); H(10, 0, 1, 1, HD);
+    H(7, 0, 2, 1, HL); H(8, 1, 2, 1, HL); H(3, 3, 1, 1, HD); H(10, 3, 1, 2, HD);
+  }
   if (!capOnly) {
-    if (down) { H(2, 5, 2, 3); H(10, 5, 2, 3, HD); H(4, 5, 2, 1); H(8, 5, 2, 1); H(6, 5, 1, 1, HD); }
+    if (down) {
+      H(2, 5, 2, 3); H(10, 5, 2, 3, HD);
+      for (let x = 3; x <= 10; x++) H(x, 5, 1, (x * 7) % 3 === 0 ? 2 : 1, x > 7 ? HD : HC);
+      H(2, 8, 1, 1, HD); H(11, 8, 1, 1, HD);
+    }
     else if (up) { H(2, 5, 10, 5); H(3, 9, 8, 1, HD); H(4, 6, 2, 1, HL); }
-    else { H(2, 5, 4, 4); H(2, 8, 3, 1, HD); H(6, 5, 4, 1); H(10, 5, 1, 1, HD); }
+    else { H(2, 5, 4, 4); H(2, 8, 3, 1, HD); H(6, 5, 4, 1); H(10, 5, 1, 1, HD); H(7, 6, 1, 1, HD); H(4, 9, 1, 1, HD); }
   } else if (st !== 'mohawk') {
     if (up) H(2, 5, 10, 3); else if (side) H(2, 5, 3, 2);
     if (st === 'buzzcut') { H(4, 1, 1, 1, HD); H(8, 2, 1, 1, HD); H(5, 3, 1, 1, HD); }
@@ -330,7 +344,7 @@ export function drawOutlined(target, outline, look, dir, frame, bob) {
   po.globalCompositeOperation = 'source-over';
   po.drawImage(target, 0, 0);
   po.globalCompositeOperation = 'source-in';
-  po.fillStyle = '#24160d';
+  po.fillStyle = '#1a0f08';
   po.fillRect(0, 0, outline.width, outline.height);
   po.globalCompositeOperation = 'source-over';
 }

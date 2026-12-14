@@ -3,7 +3,11 @@ async function req(path, body) {
     ? undefined
     : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
   const res = await fetch('/api' + path, opts);
-  if (!res.ok) throw new Error(`${res.status} ${await res.text()}`);
+  if (!res.ok) {
+    let msg = `${res.status}`;
+    try { msg = (await res.json()).error || msg; } catch { /* not json */ }
+    throw new Error(msg);
+  }
   return res.json();
 }
 
@@ -22,6 +26,12 @@ export const api = {
   buy: (item) => req('/buy', { item }),
   quests: () => req('/quests'),
   quest: (id, action) => req('/quest', { id, action }),
+  recipes: () => req('/recipes'),
+  craft: (recipe) => req('/craft', { recipe }),
+  place: (kind, x, y) => req('/place', { kind, x, y }),
+  pickupObj: (id) => req('/pickup_obj', { id }),
+  chest: (id, uid, to) => req('/chest', { id, uid, to }),
+  story: (id) => req('/story', { id }),
   sellResource: (item) => req('/sell_resource', { item }),
   reset: (body) => req('/reset', body || {}),
 };

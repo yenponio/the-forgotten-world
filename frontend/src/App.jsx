@@ -6,6 +6,8 @@ import { api } from './api.js';
 import CharacterCreator from './CharacterCreator.jsx';
 import Dialogue from './Dialogue.jsx';
 import Backpack from './Backpack.jsx';
+import Tutorial, { TUTORIAL } from './Tutorial.jsx';
+import { Crafting, ChestView, ObjectView } from './Crafting.jsx';
 import { NPCS, NPC_BY_ID } from './game/npcs.js';
 
 const fmtTime = (min) => {
@@ -17,7 +19,7 @@ const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const SEASONS = ['spring', 'summer', 'fall', 'winter'];
 const seasonOf = (day) => SEASONS[Math.floor((day - 1) / 28) % 4];
 const cap = (t) => t[0].toUpperCase() + t.slice(1);
-const INTERACT_HINT = { bed: 'SPACE: Go to bed', shop: 'SPACE: Enter shop', bin: 'SPACE: Open shipping bin' };
+const INTERACT_HINT = { bed: 'SPACE or click: Sleep', door: 'SPACE: Enter house', shop: 'SPACE: Enter shop', bin: 'SPACE: Open shipping bin' };
 const SHOP_ITEMS = [
   { id: 'rod1', name: 'Fiberglass Rod', price: 500, desc: 'Bigger catch bar. Fish are easier to keep.', rod: 1, icon: 'rod' },
   { id: 'rod2', name: 'Iridium Rod', price: 2000, desc: 'Huge catch bar for legendary fish.', rod: 2, icon: 'rod' },
@@ -65,6 +67,8 @@ export default function App() {
   const gameRef = useRef(null);
   const [save, setSave] = useState(null);
   const [catalog, setCatalog] = useState([]);
+  const [recipes, setRecipes] = useState([]);
+  const [objId, setObjId] = useState(null);
   const [clock, setClock] = useState(360);
   const [hint, setHint] = useState('walk');
   const [tool, setTool] = useState('rod');
@@ -77,6 +81,14 @@ export default function App() {
   const [screen, setScreen] = useState('title'); // title | howto | howto-title | game
   const [modal, setModal] = useState(null); // pause | bag | book | help
   const [toasts, setToasts] = useState([]);
+  const [askNew, setAskNew] = useState(false);
+  const [tut, setTut] = useState(() => { const v = localStorage.getItem('pp_tutorial'); return v === null ? -1 : +v; });
+  const tutRef = useRef(tut);
+  const setTutorial = (v) => { tutRef.current = v; setTut(v); localStorage.setItem('pp_tutorial', String(v)); };
+  const tutEvent = (ev) => {
+    const i = tutRef.current;
+    if (i >= 0 && TUTORIAL[i] && TUTORIAL[i].ev === ev) { sfx.coin(); setTutorial(i + 1); }
+  };
   const [card, setCard] = useState(null);
   const [offline, setOffline] = useState(false);
   const [view, setView] = useState({ w: 320, h: 192, scale: 3 });
@@ -117,18 +129,25 @@ export default function App() {
     onDayEnd: () => sleep(true),
     onToast: toast,
     onState: setHint,
+    onEvent: (ev) => tutEvent(ev),
     onTool: setTool,
     onEnergy: (e) => setEnergy(Math.round(e)),
     onInteract: setInteract,
     onUse: (kind) => {
+      if (kind === 'door') { gameRef.current?.enterHouse(); return; }
+      if (kind.startsWith('obj:')) { setObjId(kind.slice(4)); setModal('obj'); return; }
       if (kind.startsWith('npc:')) {
         const id = kind.slice(4);
         gameRef.current?.faceNpc(id);
+        tutEvent('talk');
         api.quests().then((q) => { setQuests(q); setTalkTo(id); setModal('talk'); }).catch(() => toast('Cannot reach the server.'));
         return;
       }
       setModal(kind === 'bin' ? 'ship' : kind);
     },
+    onPlace: (kind, x, y) => api.place(kind, x, y)
+      .then((s) => { setSave((old) => ({ ...s, has_save: true, player: old?.player })); toast('Placed!'); })
+      .catch((e) => toast(e.message || "Can't place that.")),
     onPickup: (f) => api.forage(f.id, f.key)
       .then((r) => setSave((old) => ({ ...r.state, has_save: true, player: old?.player })))
       .catch(() => {}),
@@ -157,6 +176,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    api.recipes().then(setRecipes).catch(() => {});
     Promise.all([api.state(), api.fish()])
       .then(([s, f]) => {
         setSave(s);
@@ -170,6 +190,7 @@ export default function App() {
 
   useEffect(() => { if (save) gameRef.current?.setWeather(save.weather); }, [save?.weather]);
   useEffect(() => { gameRef.current?.setRod(save?.rod); }, [save?.rod]);
+  useEffect(() => { gameRef.current?.setObjects(save?.objects); }, [save?.objects]);
   // keep quest list + "!" / "?" marks above villagers up to date
   useEffect(() => {
     if (!save) return;
@@ -205,7 +226,9 @@ export default function App() {
       const k = e.key.toLowerCase();
       if (k === 'f') toggleFullscreen();
       if (screenRef.current !== 'game') return;
+      if (k === 'escape' && gameRef.current?.placing) { gameRef.current.cancelPlace(); return; }
       if (k === 'escape' || k === 'p') setModal((m) => (m ? null : 'pause'));
+      if (k === 'c') setModal((m) => (m === 'craft' ? null : m || 'craft'));
       if (k === 'b' || k === 'i' || k === 'tab') { e.preventDefault(); setBagTab('items'); setModal((m) => (m === 'bag' ? null : m || 'bag')); }
       if (k === 'j') { setBagTab('fish'); setModal((m) => (m === 'bag' ? null : m || 'bag')); }
       if (k === 'q') { setBagTab('quests'); setModal((m) => (m === 'bag' ? null : m || 'bag')); }
@@ -217,7 +240,7 @@ export default function App() {
 
   // ------------------------------------------------------------ menu actions
   const newGame = () => {
-    if (save?.has_save && !confirm('Start a new game? Your current save will be erased.')) return;
+    if (save?.has_save) { setAskNew(true); return; }
     setScreen('create');
   };
 
@@ -228,7 +251,9 @@ export default function App() {
     gameRef.current?.newDay(s.weather, s.world);
     gameRef.current?.setTool('rod');
     setClock(360);
-    setScreen('howto');
+    setTutorial(0);
+    setScreen('game');
+    toast('Day 1 - welcome to Pixel Pond!');
   };
 
   const continueGame = () => {
@@ -276,6 +301,18 @@ export default function App() {
     setModal(null);
   };
 
+  const applyState = (s) => setSave((old) => ({ ...s, has_save: true, player: old?.player }));
+  const craft = async (id) => {
+    try { applyState(await api.craft(id)); sfx.coin(); toast('Crafted!'); } catch (e) { toast(e.message || "Can't craft that."); }
+  };
+  const placeItem = (id) => { setModal(null); gameRef.current?.startPlace(id); };
+  const pickupObj = async () => {
+    try { applyState(await api.pickupObj(objId)); sfx.pop(); setModal(null); } catch (e) { toast(e.message || "Can't pick that up."); }
+  };
+  const moveChest = async (uid, to) => {
+    try { applyState(await api.chest(objId, uid, to)); sfx.click(); } catch (e) { toast(e.message || "Can't move that."); }
+  };
+
   const eat = async (uid) => {
     try {
       const r = await api.eat(uid);
@@ -314,7 +351,10 @@ export default function App() {
 
   const byId = Object.fromEntries(catalog.map((f) => [f.id, f]));
   const res = { wood: 0, stone: 0, ore: 0, ...(save?.resources || {}) };
-  const interactHint = interact?.startsWith('npc:') ? `SPACE: Talk to ${NPC_BY_ID[interact.slice(4)]?.name}` : INTERACT_HINT[interact];
+  const objHint = interact?.startsWith('obj:') && (save?.objects || []).find((o) => o.id === interact.slice(4));
+  const interactHint = interact?.startsWith('npc:') ? `SPACE: Talk to ${NPC_BY_ID[interact.slice(4)]?.name}`
+    : objHint ? (objHint.kind === 'chest' ? 'SPACE: Open chest' : `SPACE: ${recipes.find((r) => r.id === objHint.kind)?.name || 'Use'}`)
+    : INTERACT_HINT[interact];
   const hintText = hint === 'walk' ? (interact ? interactHint : WALK_HINT[tool]) : HINTS[hint];
 
   return (
@@ -350,6 +390,18 @@ export default function App() {
               <Btn onClick={toggleFullscreen}>Fullscreen [F]</Btn>
             </div>
           </div>
+          {askNew && (
+            <div className="overlay" onClick={() => setAskNew(false)}>
+              <div className="panel modal confirm-box" onClick={(e) => e.stopPropagation()}>
+                <h2>Start a new game?</h2>
+                <p>Your current save ({save?.name || 'Farmer'}, Day {save?.day}) will be erased.</p>
+                <div className="row">
+                  <Btn className="big" onClick={() => { setAskNew(false); setScreen('create'); }}>Yes, start over</Btn>
+                  <Btn className="big" onClick={() => setAskNew(false)}>Cancel</Btn>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       )}
 
@@ -392,8 +444,6 @@ export default function App() {
 
           <div className="topbar">
             <Btn onClick={() => setModal('pause')}>Menu [Esc]</Btn>
-            <Btn onClick={() => { setBagTab('items'); setModal('bag'); }}>Backpack [B]</Btn>
-            <Btn onClick={() => { setBagTab('quests'); setModal('bag'); }}>Quests [Q]</Btn>
           </div>
 
           <div className="energy" title={`Energy ${energy}/${MAX_ENERGY}`}>
@@ -408,6 +458,10 @@ export default function App() {
             </div>
             <div className="energy-label">E</div>
           </div>
+
+          {tut >= 0 && TUTORIAL[tut] && !modal && (
+            <Tutorial step={tut} onSkip={() => setTutorial(-1)} onFinish={() => setTutorial(-1)} />
+          )}
 
           <div className="toasts">{toasts.map((t) => <div key={t.id} className="toast">{t.text}</div>)}</div>
 
@@ -425,16 +479,22 @@ export default function App() {
                   <Sprite shape={t} scale={3} />
                 </button>
               ))}
+              {(res.wood > 0 || res.stone > 0 || res.ore > 0) && <div className="divider" />}
+              {[['wood', 'Wood'], ['stone', 'Stone'], ['ore', 'Copper Ore']].filter(([k]) => res[k] > 0).map(([k, label]) => (
+                <div key={k} className="slot-btn static" title={label}>
+                  <Sprite shape={k} scale={3} /><span className="count">{res[k]}</span>
+                </div>
+              ))}
               <div className="divider" />
-              <div className="slot-btn static" title="Wood">
-                <Sprite shape="wood" scale={3} /><span className="count">{res.wood}</span>
-              </div>
-              <div className="slot-btn static" title="Stone">
-                <Sprite shape="stone" scale={3} /><span className="count">{res.stone}</span>
-              </div>
-              <div className="slot-btn static" title="Copper Ore">
-                <Sprite shape="ore" scale={3} /><span className="count">{res.ore}</span>
-              </div>
+              <button className="slot-btn menu-slot" title="Backpack [B]" onClick={(e) => { e.currentTarget.blur(); setBagTab('items'); setModal('bag'); }}>
+                <span className="num">B</span><Sprite shape="bag" scale={3} />
+              </button>
+              <button className="slot-btn menu-slot" title="Crafting [C]" onClick={(e) => { e.currentTarget.blur(); setModal('craft'); }}>
+                <span className="num">C</span><Sprite shape="hammer" scale={3} />
+              </button>
+              <button className="slot-btn menu-slot" title="Quests [Q]" onClick={(e) => { e.currentTarget.blur(); setBagTab('quests'); setModal('bag'); }}>
+                <span className="num">Q</span><Sprite shape="scroll" scale={3} />
+              </button>
             </div>
             <div className="tool-name">{TOOL_NAMES[tool]}</div>
           </div>
@@ -459,6 +519,8 @@ export default function App() {
               key={talkTo + quests.length}
               npc={NPC_BY_ID[talkTo]}
               quests={quests}
+              storyIdx={save.stories?.[talkTo] || 0}
+              onStory={(id) => api.story(id).then(applyState).catch(() => {})}
               onChoice={questChoice}
               onClose={() => setModal(null)}
             />
@@ -495,6 +557,16 @@ export default function App() {
                     </div>
                   </div>
                 )}
+                {modal === 'craft' && <TutEv ev="craft" fire={tutEvent} />}
+                {modal === 'bag' && <TutEv ev="bag" fire={tutEvent} />}
+                {modal === 'craft' && <Crafting recipes={recipes} save={save} onCraft={craft} onPlace={placeItem} />}
+                {modal === 'obj' && (() => {
+                  const o = (save.objects || []).find((x) => x.id === objId);
+                  if (!o) return null;
+                  return o.kind === 'chest'
+                    ? <ChestView obj={o} save={save} byId={byId} onMove={moveChest} onPickup={pickupObj} />
+                    : <ObjectView obj={o} recipes={recipes} onPickup={pickupObj} />;
+                })()}
                 {modal === 'bag' && (
                   <Backpack tab={bagTab} setTab={setBagTab} save={save} byId={byId} catalog={catalog} quests={quests} onEat={eat} fmtTime={fmtTime} />
                 )}
@@ -508,6 +580,11 @@ export default function App() {
       )}
     </div>
   );
+}
+
+function TutEv({ ev, fire }) {
+  useEffect(() => { fire(ev); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  return null;
 }
 
 function HowTo() {
@@ -533,7 +610,7 @@ function HowTo() {
             <li>Sell things in the <b>shipping bin</b> by your cabin. You get paid the next morning.</li>
             <li>Visit the <b>Shop</b> south of the pond for rod upgrades and snacks.</li>
             <li>Every 28 days the <b>season</b> changes. Some fish only appear in certain seasons.</li>
-            <li>Tools use <b>energy</b> (bar at bottom-right). <b>Eat</b> fish from your bag, or go to bed: face your cabin door and press <b>SPACE</b>.</li>
+            <li>Tools use <b>energy</b> (bar at bottom-right). <b>Eat</b> fish from your bag, or go home (face your door, press <b>SPACE</b>) and click your <b>bed</b> to sleep.</li>
           </ul>
         </div>
         <div>
@@ -546,6 +623,7 @@ function HowTo() {
           </ul>
           <h3>Menus</h3>
           <ul>
+            <li><b>C</b> crafting: make chests, campfires, lanterns, benches from wood, stone and ore</li>
             <li><b>B</b> backpack · <b>Q</b> quests · <b>J</b> fish journal · <b>ESC</b> pause / save · <b>F</b> fullscreen</li>
             <li>Talk to villagers with <b>SPACE</b>. A <b>!</b> means they have a quest, a <b>?</b> means you can turn one in.</li>
           </ul>
