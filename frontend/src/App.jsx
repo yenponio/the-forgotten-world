@@ -4,6 +4,9 @@ import { spriteURL, ICON_COLORS } from './game/sprites.js';
 import { sfx } from './game/sfx.js';
 import { api } from './api.js';
 import CharacterCreator from './CharacterCreator.jsx';
+import Dialogue from './Dialogue.jsx';
+import Backpack from './Backpack.jsx';
+import { NPCS, NPC_BY_ID } from './game/npcs.js';
 
 const fmtTime = (min) => {
   const h = Math.floor(min / 60) % 24, m = min % 60;
@@ -68,6 +71,9 @@ export default function App() {
   const [area, setArea] = useState('Meadow Pond');
   const [energy, setEnergy] = useState(MAX_ENERGY);
   const [interact, setInteract] = useState(null);
+  const [quests, setQuests] = useState([]);
+  const [talkTo, setTalkTo] = useState(null);
+  const [bagTab, setBagTab] = useState('items');
   const [screen, setScreen] = useState('title'); // title | howto | howto-title | game
   const [modal, setModal] = useState(null); // pause | bag | book | help
   const [toasts, setToasts] = useState([]);
@@ -114,7 +120,15 @@ export default function App() {
     onTool: setTool,
     onEnergy: (e) => setEnergy(Math.round(e)),
     onInteract: setInteract,
-    onUse: (kind) => setModal(kind === 'bin' ? 'ship' : kind),
+    onUse: (kind) => {
+      if (kind.startsWith('npc:')) {
+        const id = kind.slice(4);
+        gameRef.current?.faceNpc(id);
+        api.quests().then((q) => { setQuests(q); setTalkTo(id); setModal('talk'); }).catch(() => toast('Cannot reach the server.'));
+        return;
+      }
+      setModal(kind === 'bin' ? 'ship' : kind);
+    },
     onPickup: (f) => api.forage(f.id, f.key)
       .then((r) => setSave((old) => ({ ...r.state, has_save: true, player: old?.player })))
       .catch(() => {}),
@@ -156,6 +170,20 @@ export default function App() {
 
   useEffect(() => { if (save) gameRef.current?.setWeather(save.weather); }, [save?.weather]);
   useEffect(() => { gameRef.current?.setRod(save?.rod); }, [save?.rod]);
+  // keep quest list + "!" / "?" marks above villagers up to date
+  useEffect(() => {
+    if (!save) return;
+    api.quests().then(setQuests).catch(() => {});
+  }, [save]);
+  useEffect(() => {
+    const marks = {};
+    for (const n of NPCS) {
+      const qs = Object.keys(n.quests).map((id) => quests.find((q) => q.id === id)).filter(Boolean);
+      if (qs.some((q) => q.status === 'active' && q.progress >= q.goal)) marks[n.id] = '?';
+      else if (qs.some((q) => q.status === 'available')) marks[n.id] = '!';
+    }
+    gameRef.current?.setNpcMarks(marks);
+  }, [quests]);
   // new day: season + today's forage
   useEffect(() => {
     if (!save || !catalog.length) return;
@@ -178,8 +206,9 @@ export default function App() {
       if (k === 'f') toggleFullscreen();
       if (screenRef.current !== 'game') return;
       if (k === 'escape' || k === 'p') setModal((m) => (m ? null : 'pause'));
-      if (k === 'b' || k === 'i') setModal((m) => (m === 'bag' ? null : m || 'bag'));
-      if (k === 'j') setModal((m) => (m === 'book' ? null : m || 'book'));
+      if (k === 'b' || k === 'i' || k === 'tab') { e.preventDefault(); setBagTab('items'); setModal((m) => (m === 'bag' ? null : m || 'bag')); }
+      if (k === 'j') { setBagTab('fish'); setModal((m) => (m === 'bag' ? null : m || 'bag')); }
+      if (k === 'q') { setBagTab('quests'); setModal((m) => (m === 'bag' ? null : m || 'bag')); }
       if (k === 'h') setModal((m) => (m === 'help' ? null : m || 'help'));
     };
     addEventListener('keydown', onKey);
@@ -234,6 +263,19 @@ export default function App() {
     setSave((old) => ({ ...r.state, has_save: true, player: old?.player }));
     if (r.earned > 0) { sfx.coin(); toast(`Sold for ${r.earned}g!`); }
   };
+  const questChoice = async (action, q) => {
+    try {
+      const r = await api.quest(q.id, action);
+      setSave((old) => ({ ...r.state, has_save: true, player: old?.player }));
+      setQuests(r.quests);
+      if (action === 'accept') { sfx.bite(); toast(`New quest: ${q.title}`); }
+      else { sfx.catch(); toast(`Quest complete! +${q.reward}g`); }
+    } catch {
+      toast('Something went wrong.');
+    }
+    setModal(null);
+  };
+
   const eat = async (uid) => {
     try {
       const r = await api.eat(uid);
@@ -272,7 +314,8 @@ export default function App() {
 
   const byId = Object.fromEntries(catalog.map((f) => [f.id, f]));
   const res = { wood: 0, stone: 0, ore: 0, ...(save?.resources || {}) };
-  const hintText = hint === 'walk' ? (interact ? INTERACT_HINT[interact] : WALK_HINT[tool]) : HINTS[hint];
+  const interactHint = interact?.startsWith('npc:') ? `SPACE: Talk to ${NPC_BY_ID[interact.slice(4)]?.name}` : INTERACT_HINT[interact];
+  const hintText = hint === 'walk' ? (interact ? interactHint : WALK_HINT[tool]) : HINTS[hint];
 
   return (
     <div className="root">
@@ -349,8 +392,8 @@ export default function App() {
 
           <div className="topbar">
             <Btn onClick={() => setModal('pause')}>Menu [Esc]</Btn>
-            <Btn onClick={() => setModal('bag')}>Bag [B]</Btn>
-            <Btn onClick={() => setModal('book')}>Journal [J]</Btn>
+            <Btn onClick={() => { setBagTab('items'); setModal('bag'); }}>Backpack [B]</Btn>
+            <Btn onClick={() => { setBagTab('quests'); setModal('bag'); }}>Quests [Q]</Btn>
           </div>
 
           <div className="energy" title={`Energy ${energy}/${MAX_ENERGY}`}>
@@ -411,7 +454,17 @@ export default function App() {
             </div>
           )}
 
-          {modal && (
+          {modal === 'talk' && talkTo && (
+            <Dialogue
+              key={talkTo + quests.length}
+              npc={NPC_BY_ID[talkTo]}
+              quests={quests}
+              onChoice={questChoice}
+              onClose={() => setModal(null)}
+            />
+          )}
+
+          {modal && modal !== 'talk' && (
             <div className="overlay" onClick={() => setModal(null)}>
               <div className="panel modal" onClick={(e) => e.stopPropagation()}>
                 {modal === 'pause' && (
@@ -442,10 +495,12 @@ export default function App() {
                     </div>
                   </div>
                 )}
-                {modal === 'bag' && <Bag save={save} byId={byId} onEat={eat} />}
+                {modal === 'bag' && (
+                  <Backpack tab={bagTab} setTab={setBagTab} save={save} byId={byId} catalog={catalog} quests={quests} onEat={eat} fmtTime={fmtTime} />
+                )}
                 {modal === 'ship' && <ShippingBin save={save} byId={byId} onShip={ship} />}
                 {modal === 'shop' && <Shop save={save} onBuy={buy} />}
-                {modal === 'book' && <Journal save={save} catalog={catalog} />}
+
               </div>
             </div>
           )}
@@ -491,7 +546,8 @@ function HowTo() {
           </ul>
           <h3>Menus</h3>
           <ul>
-            <li><b>B</b> bag (sell) · <b>J</b> journal · <b>ESC</b> pause / save · <b>F</b> fullscreen</li>
+            <li><b>B</b> backpack · <b>Q</b> quests · <b>J</b> fish journal · <b>ESC</b> pause / save · <b>F</b> fullscreen</li>
+            <li>Talk to villagers with <b>SPACE</b>. A <b>!</b> means they have a quest, a <b>?</b> means you can turn one in.</li>
           </ul>
         </div>
       </div>

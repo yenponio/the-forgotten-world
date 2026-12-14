@@ -3,7 +3,7 @@
 export const NPCS = [
   {
     id: 'rosa', name: 'Mayor Rosa', home: [21, 30], radius: 3,
-    look: { hairStyle: 4, hairColor: 1, skin: 2, shirt: 4, pants: 1, shoes: 1 },
+    look: { body: 0, hairStyle: 4, hairColor: 1, skin: 2, shirt: 4, pants: 1, shoes: 1 },
     intro: [
       "Oh! You must be the new owner of the old cabin by the pond. Welcome to Willow Village!",
       "I'm Rosa, the mayor. Your grandpa was my dearest friend. He fished these waters every single day.",
@@ -36,7 +36,7 @@ export const NPCS = [
   },
   {
     id: 'mae', name: 'Mae', home: [24, 30], radius: 2,
-    look: { hairStyle: 1, hairColor: 3, skin: 1, shirt: 0, pants: 1, shoes: 0 },
+    look: { body: 0, hairStyle: 1, hairColor: 3, skin: 1, shirt: 0, pants: 1, shoes: 0 },
     intro: ["Hi there! I'm Mae, the village baker. Smell that? Fresh bread every morning!"],
     quests: {
       q_stone: {
@@ -49,7 +49,7 @@ export const NPCS = [
   },
   {
     id: 'lily', name: 'Lily', home: [38, 35], radius: 3,
-    look: { hairStyle: 2, hairColor: 4, skin: 0, shirt: 3, pants: 3, shoes: 3 },
+    look: { body: 0, hairStyle: 2, hairColor: 4, skin: 0, shirt: 3, pants: 3, shoes: 3 },
     intro: ["Oh, hello! I'm Lily. I take care of the Flower Fields. Aren't they lovely?"],
     quests: {
       q_forage: {
@@ -62,7 +62,7 @@ export const NPCS = [
   },
   {
     id: 'ben', name: 'Old Ben', home: [28, 50], radius: 2,
-    look: { hairStyle: 0, hairColor: 0, skin: 3, shirt: 2, pants: 4, shoes: 4 },
+    look: { body: 1, hairStyle: 0, hairColor: 0, skin: 3, shirt: 2, pants: 4, shoes: 4 },
     intro: [
       "Ahoy! Name's Ben. Been fishing this coast for fifty years.",
       "Your grandpa and I used to race to see who'd catch the biggest fish. He usually won.",
@@ -78,7 +78,7 @@ export const NPCS = [
   },
   {
     id: 'pip', name: 'Pip', home: [29, 12], radius: 3,
-    look: { hairStyle: 3, hairColor: 2, skin: 1, shirt: 1, pants: 3, shoes: 2 },
+    look: { body: 1, hairStyle: 3, hairColor: 2, skin: 1, shirt: 1, pants: 3, shoes: 2 },
     intro: ["Whoa, a new person! I'm Pip! I'm gonna be the best explorer EVER."],
     quests: {
       q_shell: {
@@ -91,7 +91,7 @@ export const NPCS = [
   },
   {
     id: 'theo', name: 'Theo', home: [67, 31], radius: 3,
-    look: { hairStyle: 0, hairColor: 1, skin: 4, shirt: 1, pants: 0, shoes: 0 },
+    look: { body: 1, hairStyle: 0, hairColor: 1, skin: 4, shirt: 1, pants: 0, shoes: 0 },
     intro: ["Hey. Theo. Carpenter. I built most of the bridges and docks around here."],
     quests: {
       q_wood: {
@@ -104,7 +104,7 @@ export const NPCS = [
   },
   {
     id: 'grit', name: 'Grit', home: [76, 13], radius: 2,
-    look: { hairStyle: 3, hairColor: 1, skin: 2, shirt: 3, pants: 2, shoes: 1 },
+    look: { body: 1, hairStyle: 3, hairColor: 1, skin: 2, shirt: 3, pants: 2, shoes: 1 },
     intro: ["Ha! A visitor! I'm Grit. I mine the Crystal Cave up in the peaks."],
     quests: {
       q_ore: {

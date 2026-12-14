@@ -20,6 +20,8 @@ export const api = {
   forage: (id, key) => req('/forage', { id, key }),
   ship: (body) => req('/ship', body),
   buy: (item) => req('/buy', { item }),
+  quests: () => req('/quests'),
+  quest: (id, action) => req('/quest', { id, action }),
   sellResource: (item) => req('/sell_resource', { item }),
   reset: (body) => req('/reset', body || {}),
 };
