@@ -1,38 +1,93 @@
-# Pixel Pond
+# 404: THE FORGOTTEN WORLD
 
-A cozy pixel-art fishing and life game. React (Vite) frontend with a Python (Flask) backend.
+*Some things were never meant to be remembered.*
 
-## Features
-- Fishing minigame with 30+ fish across ponds, a river, a lake, a swamp, the ocean and a crystal cave
-- Big explorable world: village, beaches, forest, flower fields, rocky peaks and a cave
-- Tools: fishing rod, axe (wood), pickaxe (stone and copper ore)
-- Day/night cycle, weather, and four seasons
-- Character creator, energy, shipping bin, shop, daily forage
-- Villagers with dialogue and side quests
+A narrative pixel-art psychological horror game, about 30 minutes long. You wake up in a small room with no memories. The computer on the desk says **WELCOME BACK, PLAYER.** Outside is a quiet snowy town where houses vanish, people repeat themselves, and something called the Null is deleting the world.
 
-## Run locally
+Five chapters, three puzzles, a stalking enemy, 12 hidden files, 11 achievements and three endings, one of them secret.
+
+Built with React (Vite) for the interface and canvas rendering, and Python (Flask) for save files. All art, music and sound are original and generated in code; there are no external asset files.
+
+> The earlier cozy game, **Pixel Pond**, lives on the `main` branch. This game is on the `404-forgotten-world` branch.
+
+## Run it
+
 Requirements: Python 3.10+ and Node.js 18+.
 
 ```bash
-# backend (http://127.0.0.1:5001)
+# 1. backend: saves (http://127.0.0.1:5001)
 pip install -r backend/requirements.txt
 python backend/app.py
 
-# frontend (http://localhost:5173)
+# 2. frontend: the game (http://localhost:5173)
 cd frontend
 npm install
 npm run dev
 ```
 
-On Windows you can also double-click `start.bat`.
+Open **http://localhost:5173** in a desktop browser (Chrome, Edge or Firefox). On Windows you can double-click `start.bat` instead.
+
+If the Python server isn't running, the game still works and saves to the browser's localStorage instead.
 
 ## Controls
+
 | Key | Action |
-| --- | --- |
-| WASD / Arrows | Move (Shift to run) |
-| Space | Cast / reel / use tool / talk / interact |
-| 1-3, mouse wheel | Switch tools |
-| B | Backpack |
-| M | Map |
-| Esc | Pause menu (save / exit) |
-| F | Fullscreen |
+|---|---|
+| WASD / Arrow keys | Move |
+| E | Interact / examine |
+| SPACE / ENTER (or E) | Continue dialogue |
+| Arrow keys + ENTER, or 1–4 | Pick an answer |
+| I | Inventory, notes, quest journal, archive |
+| ESC | Pause menu (save, load, settings, quit) |
+| TAB | Skip a cutscene you have already seen |
+
+Standing in **tall grass** hides you from the Null, unless it is very close and you are moving.
+
+## Chapters
+
+1. **The Awakening:** the starting room, the computer, the locked door.
+2. **The Town That Doesn't Exist:** Eli, Mira, a house that disappears, the gate password.
+3. **The Corrupted Files:** the forest, the Null, the memory terminals, Unit 07.
+4. **System Failure:** the server facility, the truth about the player, Mira's secret, the final chase.
+5. **The Last Decision:** three choices, three endings.
+
+## Systems
+
+- **Save system:** autosave plus 3 manual slots, with Continue and Load. Saves record your position, items, puzzles, chapter and ending flags.
+- **Persistent between playthroughs:** achievements, the ending gallery, the memory archive (every file you have ever found) and settings.
+- **Settings:** master, music and SFX volume; text speed; fullscreen; screen shake; reduced flashing.
+- **The Null:** patrols, detects you by sight within a radius, chases, searches where it lost you, then returns to its patrol. Getting caught sends you back to the last checkpoint.
+- **Living world:** villagers walk, sit and sleep, react to you, stare at you, freeze when you come close, remember past conversations, and change as the town decays.
+- **Dynamic audio:** music per area and story stage, chase music, positional sound (lamps, servers, terminals, water, the Null), wind, rain, static, whispers, and deliberate silences.
+
+## Testing checklist
+
+This was run as an automated play-through: a headless Edge browser driving the game through its real keyboard input and menus (New Game through all three endings, zero console errors). You can also check by hand:
+
+- [ ] Title: Continue, New Game, Load, Settings, Archive, Achievements, Ending Gallery, Controls and Credits all open and close (ESC goes back).
+- [ ] Ch.1: the door is locked until you use the computer. The bed, mirror, window, shelf and table can all be examined.
+- [ ] Ch.2: meet Mira at the north gate. Get Eli's photograph by asking "Anything for sale?" three times. The Miller house vanishes; take fragment 1 and every villager stares.
+- [ ] Puzzle 2: the noticeboard, memorial stone (E _ _ A), Anna, the mailbox drawing and Eli all point to the gate password **ELLA**. A wrong name is rejected.
+- [ ] Ch.3: the Null sighting. Taking the music box starts a chase; hide or outrun it (RUN). Return the box to Unit 07 (MERCY). Getting caught respawns you at the checkpoint.
+- [ ] Puzzle 1: the terminals must go SUN, MOON, STAR (clues: the carved tree, Nell's rhyme, Unit 07's song). The wrong order resets the puzzle and alerts the Null.
+- [ ] Ch.4: the Null at the end of the corridor; the save manager reveals the truth; the admin terminal holds MIRA.SAV.
+- [ ] Puzzle 3: the locker code is **0404** (DEV LOG 01), which gives the ROOT key. The hidden ORIGIN files are in rack 26, the recycle bin terminal and the office bin. There is a secret room behind the loose admin panel.
+- [ ] The final chase: reach the core door and survive the 2-second authorization.
+- [ ] Ch.5: REBOOT gives ending A, DELETE gives ending B. RECOVER FILE 404 (ending C) appears only if you helped Unit 07 and recovered all three ORIGIN files.
+- [ ] Saving and loading: save to a slot from the pause menu, quit, then load it from the title.
+- [ ] Settings take effect immediately and are remembered.
+
+## Project layout
+
+```
+backend/app.py               Flask API: /api/404/persist, /api/404/slots, /api/404/save/<slot>
+frontend/src/f404/
+  App404.jsx                 menus, HUD, dialogue, terminal, inventory, saves, endings
+  engine.js                  rendering, movement, collision, Null AI, effects, cutscene tools, saving
+  scenes.js                  every map's contents, dialogue, puzzles, cinematics and endings
+  world.js                   map layouts
+  art.js                     all pixel art, drawn in code
+  audio.js                   synthesized music, ambience, positional sound and effects
+  story.js                   characters, items, lore files, achievements, endings
+  styles404.css              UI styling
+```

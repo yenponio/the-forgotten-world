@@ -15,3 +15,6 @@ backend/save.tmp
 .vscode/
 .DS_Store
 Thumbs.db
+
+# 404 game saves
+backend/saves404/

@@ -746,6 +746,82 @@ def quest_action():
 
 
 # Serve the built React app (after `npm run build`) so one server is enough.
+# ---------------------------------------------------------------------------
+# 404: THE FORGOTTEN WORLD - save slots and persistent progress
+# ---------------------------------------------------------------------------
+SAVES_404 = Path(__file__).with_name("saves404")
+SLOTS_404 = ("auto", "1", "2", "3")
+
+
+def _read_json(path, default):
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return default
+
+
+def _write_json(path, data):
+    SAVES_404.mkdir(exist_ok=True)
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(data, indent=1), encoding="utf-8")
+    tmp.replace(path)
+
+
+@app.get("/api/404/persist")
+def persist_get():
+    return jsonify(_read_json(SAVES_404 / "persist.json", {}))
+
+
+@app.post("/api/404/persist")
+def persist_set():
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify(error="Bad data."), 400
+    with LOCK:
+        _write_json(SAVES_404 / "persist.json", data)
+    return jsonify(ok=True)
+
+
+@app.get("/api/404/slots")
+def slots_404():
+    out = []
+    for slot in SLOTS_404:
+        data = _read_json(SAVES_404 / f"slot_{slot}.json", None)
+        out.append(dict(slot=slot, meta=data.get("meta") if data else None))
+    return jsonify(out)
+
+
+@app.get("/api/404/save/<slot>")
+def load_404(slot):
+    if slot not in SLOTS_404:
+        return jsonify(error="Unknown slot."), 404
+    data = _read_json(SAVES_404 / f"slot_{slot}.json", None)
+    if data is None:
+        return jsonify(error="Empty slot."), 404
+    return jsonify(data)
+
+
+@app.post("/api/404/save/<slot>")
+def save_404(slot):
+    data = request.get_json(silent=True)
+    if slot not in SLOTS_404 or not isinstance(data, dict):
+        return jsonify(error="Bad request."), 400
+    with LOCK:
+        _write_json(SAVES_404 / f"slot_{slot}.json", data)
+    return jsonify(ok=True)
+
+
+@app.post("/api/404/delete/<slot>")
+def delete_404(slot):
+    if slot not in SLOTS_404:
+        return jsonify(error="Unknown slot."), 404
+    path = SAVES_404 / f"slot_{slot}.json"
+    with LOCK:
+        if path.exists():
+            path.unlink()
+    return jsonify(ok=True)
+
+
 @app.get("/")
 @app.get("/<path:path>")
 def frontend(path="index.html"):
