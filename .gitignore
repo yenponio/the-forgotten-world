@@ -1,0 +1,17 @@
+# dependencies & builds
+node_modules/
+frontend/dist/
+
+# python
+__pycache__/
+*.pyc
+.venv/
+
+# local save data
+backend/save.json
+backend/save.tmp
+
+# editor / os
+.vscode/
+.DS_Store
+Thumbs.db
