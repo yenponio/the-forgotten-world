@@ -133,6 +133,25 @@ function willow() {
 }
 
 const TREES = {};
+// adds a 1px dark outline around the opaque pixels of a sprite (chunky cozy-game look)
+function outlined(src, col = [28, 34, 18]) {
+  const w = src.width, h = src.height;
+  const out = document.createElement('canvas'); out.width = w; out.height = h;
+  const sd = src.getContext('2d').getImageData(0, 0, w, h).data;
+  const o = out.getContext('2d'); o.drawImage(src, 0, 0);
+  const img = o.getImageData(0, 0, w, h), d = img.data;
+  const on = (x, y) => x >= 0 && y >= 0 && x < w && y < h && sd[(y * w + x) * 4 + 3] > 0;
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      if (on(x, y)) continue;
+      if (on(x - 1, y) || on(x + 1, y) || on(x, y - 1) || on(x, y + 1)) {
+        const i = (y * w + x) * 4; d[i] = col[0]; d[i + 1] = col[1]; d[i + 2] = col[2]; d[i + 3] = 255;
+      }
+    }
+  o.putImageData(img, 0, 0);
+  return out;
+}
+
 export function treeSprites(season = 'summer') {
   if (!TREES[season]) {
     TREES[season] = {
@@ -140,6 +159,7 @@ export function treeSprites(season = 'summer') {
       pine: pine(season), palm: palm(), willow: willow(),
     };
     if (season === 'spring') TREES[season].fruit = oak('blossom', season);
+    for (const k of Object.keys(TREES[season])) TREES[season][k] = outlined(TREES[season][k]);
   }
   return TREES[season];
 }

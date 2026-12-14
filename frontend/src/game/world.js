@@ -203,6 +203,13 @@ function build() {
     }
   });
 
+  // wooden fence around the home yard (gap at the bottom-right where the path leaves)
+  const fence = (x, y) => { if ('gfrbT'.includes(g[y][x])) g[y][x] = 'F'; };
+  for (let x = 4; x <= 13; x++) fence(x, 2);
+  for (let y = 2; y <= 8; y++) fence(4, y);
+  for (let y = 2; y <= 7; y++) fence(13, y);
+  for (let x = 4; x <= 10; x++) fence(x, 8);
+
   // keep the space right around each house clear of trees, rocks and bushes
   for (const hs of HOUSES)
     for (let y = hs.y - 2; y <= hs.y + hs.h; y++)
@@ -276,7 +283,7 @@ export function regionName(x, y) {
 }
 
 export const MAP_COLORS = {
-  g: '#6cb543', f: '#8cc95a', T: '#2f6b30', S: '#8a5a2e', r: '#8d8d96', b: '#3f8a3a', p: '#c9a26a', H: '#b5462e',
+  g: '#6cb543', f: '#8cc95a', F: '#a8703e', T: '#2f6b30', S: '#8a5a2e', r: '#8d8d96', b: '#3f8a3a', p: '#c9a26a', H: '#b5462e',
   X: '#8a5a2e', Z: '#3f7cc4',
   s: '#e7cf8d', d: '#a8703e', B: '#a8703e', P: '#4f9a3c', q: '#557a42', e: '#6a8a3a', W: '#2f5a2a',
   C: '#7a6a5a', c: '#4a4238', O: '#d8843a',

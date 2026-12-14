@@ -42,9 +42,9 @@ const furnAt = (tx, ty) => FURNITURE.find((f) => tx >= f.x && tx < f.x + f.w && 
 
 // grass colours per season: [base A, base B, blade dark, blade light]
 const GRASS = {
-  spring: ['#72bd4a', '#6eb946', '#58a034', '#9ad86a'],
-  summer: ['#6cb543', '#68b03f', '#52962f', '#8ad15e'],
-  fall: ['#b8a048', '#b09a42', '#8a7a30', '#d8c068'],
+  spring: ['#5fb83c', '#58b038', '#3a8a2a', '#8ee05a'],
+  summer: ['#4ea83a', '#48a035', '#2f7a28', '#7cd04e'],
+  fall: ['#c89a3a', '#c09236', '#8a6420', '#e8c060'],
   winter: ['#e8eef4', '#e2e9f0', '#c4d0dc', '#ffffff'],
 };
 const SWAMP_GRASS = {
@@ -72,11 +72,11 @@ function rng(seed) {
 }
 
 const WATER_RGB = {
-  w: [[86, 173, 223], [42, 100, 168]],
-  l: [[86, 173, 223], [42, 100, 168]],
-  v: [[84, 184, 204], [40, 120, 150]],
-  o: [[72, 164, 222], [22, 72, 142]],
-  k: [[92, 168, 214], [28, 78, 140]],
+  w: [[70, 196, 214], [34, 120, 178]],
+  l: [[70, 196, 214], [34, 120, 178]],
+  v: [[72, 200, 210], [32, 130, 170]],
+  o: [[64, 190, 226], [20, 90, 170]],
+  k: [[78, 186, 220], [26, 96, 160]],
   m: [[104, 136, 84], [58, 84, 52]],
   u: [[64, 110, 160], [24, 44, 90]],
 };
@@ -815,6 +815,7 @@ export class Game {
     for (let ty = ty0; ty <= Math.min(HT - 1, ty1 + 2); ty++)
       for (let tx = Math.max(0, tx0 - 1); tx <= Math.min(WT - 1, tx1 + 1); tx++)
         if (TREES.has(MAP[ty][tx])) objs.push({ y: ty * T + 15, draw: () => this.drawTree(tx, ty) });
+        else if (MAP[ty][tx] === 'F') objs.push({ y: ty * T + 12, draw: () => this.drawFence(tx, ty) });
     for (const hs of HOUSES) {
       if ((hs.x + hs.w + 1) * T < cam.x || (hs.x - 1) * T > cam.x + W || (hs.y + hs.h) * T < cam.y || (hs.y - 1) * T > cam.y + H) continue;
       objs.push({ y: (hs.y + hs.h) * T - 1, draw: () => this.drawHouse(hs) });
@@ -1054,6 +1055,13 @@ export class Game {
       }
       const land = (a, b) => { const n = baseAt(a, b); return n !== '#' && !WATER.has(n); };
       const step = Math.floor(this.t * (under === 'o' ? 6 : 4));
+      if (under !== 'm' && under !== 'u') {
+        const band = 'rgba(15,60,90,0.28)';
+        if (land(tx, ty - 1)) r(0, 0, 16, 4, band);
+        if (land(tx - 1, ty)) r(0, 0, 3, 16, band);
+        if (land(tx + 1, ty)) r(13, 0, 3, 16, band);
+        if (land(tx, ty + 1)) r(0, 14, 16, 2, 'rgba(255,255,255,0.18)');
+      }
       if (land(tx, ty - 1)) {
         r(0, 0, 16, 1, 'rgba(40,60,90,0.35)');
         for (let i = 0; i < 16; i++) if ((i + step) % 5 < 2) r(i, 1, 1, 1, '#e2f4fc');
@@ -1112,8 +1120,13 @@ export class Game {
     } else if (ch === 'p') {
       r(0, 0, 16, 16, '#c9a26a');
       for (let i = 0; i < 5; i++) r(Math.floor(hash(tx, ty, i) * 15), Math.floor(hash(tx, ty, i + 7) * 15), 2, 1, '#b08850');
-      r(Math.floor(hash(tx, ty, 9) * 13), Math.floor(hash(tx, ty, 10) * 13), 2, 2, '#dcbb88');
-      r(Math.floor(hash(tx, ty, 11) * 13), Math.floor(hash(tx, ty, 12) * 13), 2, 1, '#a88048');
+      // rounded cobblestones
+      for (let i = 0; i < 4; i++) {
+        const cx = 1 + ((i % 2) * 8) + Math.floor(hash(tx, ty, i + 90) * 3), cy = 1 + (i >> 1) * 8 + Math.floor(hash(tx, ty, i + 95) * 3);
+        if (hash(tx, ty, i + 99) < 0.25) continue;
+        r(cx, cy + 1, 6, 3, '#6e5a44'); r(cx + 1, cy, 4, 5, '#6e5a44');
+        r(cx + 1, cy + 1, 4, 3, '#a8957c'); r(cx + 1, cy + 1, 3, 1, '#c8b89c');
+      }
       this.fringe(tx, ty, x, y);
     } else {
       const G = GRASS[this.season];
@@ -1122,7 +1135,7 @@ export class Game {
       r(0, 0, 16, 16, big < 0.5 ? G[0] : G[1]);
       if (hash(tx, ty, 52) < 0.5) r(Math.floor(hash(tx, ty, 53) * 8), Math.floor(hash(tx, ty, 54) * 9), 8, 6, big < 0.5 ? G[1] : G[0]);
       // grass tufts with a lit tip
-      for (let i = 0; i < 4; i++) {
+      for (let i = 0; i < 7; i++) {
         const px = Math.floor(hash(tx, ty, i) * 12) + 1, py = Math.floor(hash(tx, ty, i + 9) * 11) + 3;
         r(px, py, 1, 2, G[2]); r(px + 1, py + 1, 1, 1, G[2]); r(px + 2, py - 1, 1, 3, G[2]); r(px + 3, py + 1, 1, 1, G[2]);
         r(px + 2, py - 2, 1, 1, G[3]); r(px, py - 1, 1, 1, G[3]);
@@ -1273,6 +1286,19 @@ export class Game {
     c.drawImage(this.trees[kind], bx - TREE_BASE_X + sx, by - TREE_BASE_Y + 1);
   }
 
+  drawFence(tx, ty) {
+    const c = this.ctx, x = tx * T, y = ty * T;
+    const r = (a, b, w, h, col) => { c.fillStyle = col; c.fillRect(x + a, y + b, w, h); };
+    const F = (a, b) => tile(a, b) === 'F';
+    const O = '#3d2414', W = '#b07840', L = '#d8a868', D = '#7a4a28';
+    if (F(tx - 1, ty)) { r(0, 3, 8, 4, O); r(0, 4, 8, 2, W); r(0, 4, 8, 1, L); r(0, 8, 8, 3, O); r(0, 9, 8, 1, W); }
+    if (F(tx + 1, ty)) { r(8, 3, 8, 4, O); r(8, 4, 8, 2, W); r(8, 4, 8, 1, L); r(8, 8, 8, 3, O); r(8, 9, 8, 1, W); }
+    if (F(tx, ty + 1)) { r(6, 6, 4, 10, O); r(7, 6, 2, 10, W); }
+    if (F(tx, ty - 1)) { r(6, -4, 4, 6, O); r(7, -4, 2, 6, W); }
+    c.fillStyle = 'rgba(0,0,0,0.2)'; c.fillRect(x + 4, y + 13, 8, 2);
+    r(5, -1, 6, 15, O); r(6, 0, 4, 13, W); r(6, 0, 1, 13, L); r(9, 0, 1, 13, D); r(6, 0, 4, 1, L);
+  }
+
   drawHouse(hs = HOUSE) {
     const c = this.ctx, x = hs.x * T, y = hs.y * T, w = hs.w * T;
     const r = (a, b, ww, h, col) => { c.fillStyle = col; c.fillRect(x + a, y + b, ww, h); };
@@ -1297,9 +1323,21 @@ export class Game {
     }
     for (let i = 0; i < 10; i++) r(-3 + i, 18 - i * 2, w + 6 - i * 2, 2, i % 2 ? RD : ROOF);
     for (let i = 1; i < 10; i += 3) r(-3 + i + 2, 18 - i * 2, 6, 1, RL);
+    for (let i = 0; i < 10; i++) for (let k = (i % 2) * 3; k < w + 6 - i * 2; k += 6) r(-3 + i + k, 18 - i * 2 + 1, 1, 1, shade(ROOF, -0.35));
+    for (let i = 0; i < 10; i++) { r(-4 + i, 18 - i * 2, 1, 2, '#3d2414'); r(w + 3 - i - 1 + 1, 18 - i * 2, 1, 2, '#3d2414'); }
+    r(6, -1, w - 12, 1, '#3d2414');
     if (this.season === 'winter') for (let i = 6; i < 10; i++) r(-3 + i, 18 - i * 2, w + 6 - i * 2, 2, i % 2 ? '#e8f0f6' : '#ffffff');
     r(-3, 18, w + 6, 2, hs.trim); r(-3, 20, w + 6, 1, '#3d2414');
     r(6, 0, w - 12, 1, hs.trim);
+    if (this.season !== 'winter') {
+      // sunflower pot left of the door
+      r(13, 40, 6, 7, '#3d2414'); r(14, 41, 4, 5, '#b0582e'); r(14, 41, 4, 1, '#d8784a');
+      r(15, 31, 1, 10, '#3f7f2a'); r(13, 35, 2, 2, '#4e9a3c');
+      r(12, 27, 7, 5, '#e8a010'); r(13, 26, 5, 7, '#e8a010'); r(13, 28, 5, 3, '#ffd23f'); r(14, 28, 3, 3, '#6a3a1a');
+    }
+    // barrel right of the door
+    r(31, 37, 8, 10, '#3d2414'); r(32, 38, 6, 8, '#9a6234'); r(32, 38, 2, 8, '#b07840');
+    r(32, 40, 6, 1, '#5a5a63'); r(32, 44, 6, 1, '#5a5a63'); r(32, 38, 6, 1, '#c99a62');
     if (hs.chimney) { r(34, -4, 6, 10, '#3d3d45'); r(35, -3, 4, 9, '#7a7a82'); r(35, -3, 4, 1, '#9a9aa3'); }
   }
 

@@ -18,9 +18,9 @@ function Preview({ look }) {
       const c = ref.current?.getContext('2d');
       if (c) {
         c.imageSmoothingEnabled = false;
-        c.clearRect(0, 0, 28, 32);
+        c.clearRect(0, 0, 28, 36);
         c.fillStyle = 'rgba(0,0,0,0.2)';
-        c.fillRect(9, 28, 10, 2);
+        c.fillRect(9, 32, 10, 2);
         for (const [ox, oy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) c.drawImage(po, 5 + ox, 4 + oy);
         c.drawImage(pc, 5, 4);
       }
@@ -29,7 +29,7 @@ function Preview({ look }) {
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
   }, [look]);
-  return <canvas ref={ref} width={28} height={32} className="preview px" />;
+  return <canvas ref={ref} width={28} height={36} className="preview px" />;
 }
 
 export default function CharacterCreator({ onDone, onBack }) {

@@ -106,7 +106,7 @@ function shade(hex, amt) {
 
 const pick = (k, look) => OPTIONS[k][(look?.[k] ?? DEFAULT_LOOK[k]) % OPTIONS[k].length];
 
-export const CW = 14, CH = 22; // character size in pixels
+export const CW = 14, CH = 26; // character size in pixels
 export const PAD_X = 2, PAD_Y = 3; // padding inside the outline canvas
 export const CANVAS_W = CW + PAD_X * 2, CANVAS_H = CH + PAD_Y + 1;
 
@@ -137,7 +137,7 @@ export function drawCharacter(ctx, ox, oy, look, dir = 'down', frame = 0, bob = 
   const bareLegs = pants.kind === 'shorts' || skirt;
 
   const drawShoe = (x, l, i) => {
-    const y = 20 - l;
+    const y = 24 - l;
     if (shoes.kind === 'boot') { r(x, y - 1, 4, 2, i ? SHOED : SHOE); r(x, y + 1, 4, 1, SHOED); }
     else if (shoes.kind === 'sneaker') { r(x, y, 4, 1, i ? SHOED : SHOE); r(x, y + 1, 4, 1, '#f4f4f4'); }
     else if (shoes.kind === 'sandal') { r(x, y, 4, 1, SK); r(x + 1, y, 2, 1, SHOE); r(x, y + 1, 4, 1, SHOED); }
@@ -149,28 +149,28 @@ export function drawCharacter(ctx, ox, oy, look, dir = 'down', frame = 0, bob = 
     const lift = [frame === 1 ? 1 : 0, frame === 2 ? 1 : 0];
     [[4, PA], [7, PAD]].forEach(([x, col], i) => {
       const l = lift[i];
-      if (pants.kind === 'shorts' && !dress) { r(x, 17, 3, 1, col); r(x, 18, 3, 2 - l, i ? SKD : SK); }
-      else if (bareLegs) r(x, 17, 3, 3 - l, i ? SKD : SK);
-      else r(x, 17, 3, 3 - l, col);
+      if (pants.kind === 'shorts' && !dress) { r(x, 19, 3, 2, col); r(x, 21, 3, 3 - l, i ? SKD : SK); }
+      else if (bareLegs) r(x, 19, 3, 5 - l, i ? SKD : SK);
+      else { r(x, 19, 3, 5 - l, col); r(x, 22 - l, 3, 1, shade(col, -0.15)); }
       drawShoe(x - (i ? 0 : 1), l, i);
     });
   } else {
     const fwd = frame === 1 ? 1 : frame === 2 ? -1 : 0;
     [[5 - fwd, PAD, 1], [7 + fwd, PA, 0]].forEach(([x, col, i]) => {
-      if (pants.kind === 'shorts' && !dress) { r(x, 17, 3, 1, col); r(x, 18, 3, 2, SKD); }
-      else if (bareLegs) r(x, 17, 3, 3, i ? SKD : SK);
-      else r(x, 17, 3, 3, col);
+      if (pants.kind === 'shorts' && !dress) { r(x, 19, 3, 2, col); r(x, 21, 3, 3, SKD); }
+      else if (bareLegs) r(x, 19, 3, 5, i ? SKD : SK);
+      else r(x, 19, 3, 5, col);
       drawShoe(x, 0, i);
     });
   }
 
   // ---------------- torso
   const ty = 11 - b;
-  r(3, ty, 8, 6, SH);
-  r(3, ty, 1, 5, SHL); r(10, ty, 1, 6, SHD); r(3, ty + 5, 8, 1, SHD);
+  r(3, ty, 8, 8, SH);
+  r(3, ty, 1, 7, SHL); r(10, ty, 1, 8, SHD); r(3, ty + 7, 8, 1, SHD);
   if (!side) { r(5, ty, 4, 1, SHL); r(6, ty, 2, 1, SKD); }
   const pat = shirt.pattern;
-  if (pat === 'stripe') { for (let i = 1; i < 5; i += 2) r(3, ty + i, 8, 1, ACC); }
+  if (pat === 'stripe') { for (let i = 1; i < 7; i += 2) r(3, ty + i, 8, 1, ACC); }
   else if (pat === 'flannel') { r(3, ty + 2, 8, 1, SHD); r(5, ty, 1, 5, SHD); r(8, ty, 1, 5, SHD); r(6, ty + 4, 2, 1, SHL); }
   else if (pat === 'hoodie') {
     if (!side) { r(4, ty, 6, 1, SHD); r(6, ty + 1, 1, 2, '#f4f4f4'); r(7, ty + 1, 1, 2, '#f4f4f4'); }
@@ -184,16 +184,16 @@ export function drawCharacter(ctx, ox, oy, look, dir = 'down', frame = 0, bob = 
 
   if (skirt) {
     const col = dress ? SH : PA, cd = shade(col, -0.22);
-    r(3, ty + 5, 8, 1, col); r(2, 17, 10, 1, col); r(2, 18, 10, 1, cd);
-    r(5, 17, 1, 2, cd); r(8, 17, 1, 2, cd);
-    if (pants.id === 'plaidskirt' && !dress) { r(2, 17, 10, 1, '#e8d8a0'); r(4, 17, 1, 2, '#3a2a2a'); r(9, 17, 1, 2, '#3a2a2a'); }
-    if (dress) r(3, ty + 4, 8, 1, cd);
+    r(3, ty + 7, 8, 1, col); r(2, 19, 10, 2, col); r(2, 21, 10, 1, cd);
+    r(5, 19, 1, 3, cd); r(8, 19, 1, 3, cd);
+    if (pants.id === 'plaidskirt' && !dress) { r(2, 19, 10, 1, '#e8d8a0'); r(4, 19, 1, 3, '#3a2a2a'); r(9, 19, 1, 3, '#3a2a2a'); }
+    if (dress) r(3, ty + 6, 8, 1, cd);
   } else if (pants.kind === 'overalls') {
-    r(4, ty + 2, 6, 4, PA); r(4, ty + 2, 6, 1, PAL);
+    r(4, ty + 2, 6, 6, PA); r(4, ty + 2, 6, 1, PAL);
     if (!side) { r(4, ty, 1, 2, PA); r(9, ty, 1, 2, PA); r(5, ty + 3, 1, 1, '#e8c050'); r(8, ty + 3, 1, 1, '#e8c050'); }
     else r(5, ty, 1, 2, PA);
   } else if (!dress) {
-    r(3, ty + 5, 8, 1, PAD); if (!side) r(6, ty + 5, 2, 1, '#e8c050');
+    r(3, ty + 7, 8, 1, PAD); if (!side) r(6, ty + 7, 2, 1, '#e8c050');
   }
 
   // ---------------- arms
@@ -201,20 +201,21 @@ export function drawCharacter(ctx, ox, oy, look, dir = 'down', frame = 0, bob = 
   if (!side) {
     const swing = frame === 1 ? 1 : frame === 2 ? -1 : 0;
     for (const [x, d] of [[2, swing], [11, -swing]]) {
-      r(x, ty + 1 + Math.max(0, d), 1, 4, x === 2 ? sleeve : sleeveD);
-      r(x, ty + 5 + d, 1, 1, SK);
+      r(x, ty + 1 + Math.max(0, d), 1, 6, x === 2 ? sleeve : sleeveD);
+      r(x, ty + 7 + d, 1, 1, SK);
     }
   } else {
     const sw = frame === 1 ? 1 : frame === 2 ? -1 : 0;
-    r(6 + sw, ty + 1, 2, 4, sleeveD); r(6 + sw, ty + 1, 1, 3, sleeve);
-    r(6 + sw, ty + 5, 2, 1, SK);
+    r(6 + sw, ty + 1, 2, 6, sleeveD); r(6 + sw, ty + 1, 1, 5, sleeve);
+    r(6 + sw, ty + 7, 2, 1, SK);
   }
 
   // dark separation lines between parts (neck, waist, legs)
   const LINE = shade(SH, -0.55);
   r(4, ty, 6, 1, shade(SK, -0.35));
-  if (!side) { r(6, 17, 1, 3, shade(PA, -0.5)); r(3, ty + 1, 1, 4, SHD); r(10, ty + 1, 1, 4, LINE); }
-  else { r(5, ty + 1, 1, 4, LINE); }
+  if (!side && !skirt) r(6, 19, 1, 5, shade(PA, -0.5));
+  if (!side) { r(3, ty + 1, 1, 6, SHD); r(10, ty + 1, 1, 6, LINE); }
+  else { r(5, ty + 1, 1, 6, LINE); }
 
   // ---------------- head & face
   const hy = -b;
