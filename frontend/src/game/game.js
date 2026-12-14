@@ -22,7 +22,7 @@ const DIRS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const SWING = 0.3;
 export const MAX_ENERGY = 100;
-const DOOR = { tx: HOUSE.x + 1, ty: HOUSE.y + HOUSE.h - 1 };
+const DOOR = { tx: HOUSE.x + Math.floor(HOUSE.w / 2), ty: HOUSE.y + HOUSE.h - 1 };
 const SHOP_DOOR = { tx: SHOP.x + 1, ty: SHOP.y + SHOP.h - 1 };
 const PLACE_OK = new Set(['g', 'f', 's', 'p', 'q', 'e', 'c']);
 
@@ -897,7 +897,7 @@ export class Game {
     if (this.state === 'walk' && this.interact) {
       c.strokeStyle = 'rgba(255,240,160,0.9)';
       if (this.interact.startsWith('npc:')) { /* name tag shows instead */ }
-      else if (this.interact === 'door') c.strokeRect(DOOR.tx * T - cam.x + 3.5, DOOR.ty * T - cam.y - 2.5, 11, 18);
+      else if (this.interact === 'door') c.strokeRect(DOOR.tx * T - cam.x + 1.5, DOOR.ty * T - cam.y - 6.5, 14, 23);
       else if (this.interact === 'shop') c.strokeRect(SHOP.x * T + 25 - cam.x + 0.5, (SHOP.y + SHOP.h) * T - 22 - cam.y + 0.5, 14, 21);
       else c.strokeRect(BIN.x * T - cam.x + 0.5, BIN.y * T - cam.y + 0.5, 15, 15);
     }
@@ -1299,46 +1299,69 @@ export class Game {
     r(5, -1, 6, 15, O); r(6, 0, 4, 13, W); r(6, 0, 1, 13, L); r(9, 0, 1, 13, D); r(6, 0, 4, 1, L);
   }
 
+  // window rectangles of a house, relative to its top-left corner
+  houseWindows(hs) {
+    const w = hs.w * T, Hh = hs.h * T;
+    if (hs.w >= 4) return [[6, Hh - 25, 12, 11], [w - 14, Hh - 25, 12, 11]];
+    return [[6, Hh - 22, 10, 9], [w - 15, Hh - 22, 10, 9]];
+  }
+
   drawHouse(hs = HOUSE) {
-    const c = this.ctx, x = hs.x * T, y = hs.y * T, w = hs.w * T;
+    const c = this.ctx, x = hs.x * T, y = hs.y * T, w = hs.w * T, Hh = hs.h * T;
     const r = (a, b, ww, h, col) => { c.fillStyle = col; c.fillRect(x + a, y + b, ww, h); };
     const WALL = hs.wall, WD = shade(WALL, -0.18), WL = shade(WALL, 0.2);
-    const ROOF = hs.roof, RD = shade(ROOF, -0.15), RL = shade(ROOF, 0.2);
-    r(0, 46, w, 3, 'rgba(0,0,0,0.25)');
-    r(1, 17, w - 2, 31, '#3d2414');
-    r(2, 18, w - 4, 29, WALL);
-    for (let i = 22; i < 47; i += 5) { r(2, i, w - 4, 1, WD); r(2, i + 1, w - 4, 1, WL); }
-    r(2, 18, 2, 29, WD); r(w - 4, 18, 2, 29, WD);
-    r(19, 29, 11, 19, '#3d2414'); r(20, 30, 9, 18, '#7a4a28'); r(20, 30, 4, 18, '#8a5a32'); r(26, 39, 2, 2, '#e8b84a');
+    const ROOF = hs.roof, RD = shade(ROOF, -0.15), RL = shade(ROOF, 0.2), RS = shade(ROOF, -0.35);
+    const RB = hs.h >= 4 ? Hh - 40 : Hh - 30; // where the roof meets the wall
+    const n = RB / 2 + 1;
+    const dx = Math.floor(hs.w / 2) * T + 2; // door x (door is on its own tile)
+    const O = '#3d2414';
+    // walls
+    r(0, Hh - 2, w, 3, 'rgba(0,0,0,0.25)');
+    r(1, RB - 1, w - 2, Hh - RB + 1, O);
+    r(2, RB, w - 4, Hh - RB - 1, WALL);
+    for (let i = RB + 4; i < Hh - 1; i += 5) { r(2, i, w - 4, 1, WD); r(2, i + 1, w - 4, 1, WL); }
+    r(2, RB, 2, Hh - RB - 1, WD); r(w - 4, RB, 2, Hh - RB - 1, WD);
+    r(2, Hh - 4, w - 4, 3, '#7a6a5a'); r(2, Hh - 4, w - 4, 1, '#9a8a78'); // stone foundation
+    // door
+    const dh = hs.h >= 4 ? 22 : 19;
+    r(dx, Hh - dh, 13, dh, O); r(dx + 1, Hh - dh + 1, 11, dh - 1, '#7a4a28'); r(dx + 1, Hh - dh + 1, 5, dh - 1, '#8a5a32');
+    r(dx + 2, Hh - dh + 3, 9, 1, '#5a3418'); r(dx + 8, Hh - dh / 2, 2, 2, '#e8b84a');
+    r(dx - 1, Hh - 1, 15, 1, '#5a3418');
+    // windows with flower boxes
     const fl = ['#f25f5c', '#ffe066', '#f5a3c7', '#70c1ff'];
-    for (const wx of [6, 33]) {
-      r(wx, 26, 10, 9, '#3d2414'); r(wx + 1, 27, 8, 7, '#9fd6f3'); r(wx + 1, 27, 3, 2, '#e2f4fc');
-      r(wx + 4, 27, 1, 7, '#3d2414'); r(wx + 1, 30, 8, 1, '#3d2414');
-      r(wx - 1, 35, 12, 2, '#7a4a28');
+    for (const [wx, wy, ww, wh] of this.houseWindows(hs)) {
+      r(wx, wy, ww, wh, O); r(wx + 1, wy + 1, ww - 2, wh - 2, '#9fd6f3'); r(wx + 1, wy + 1, 3, 2, '#e2f4fc');
+      r(wx + Math.floor(ww / 2) - 1, wy + 1, 1, wh - 2, O); r(wx + 1, wy + Math.floor(wh / 2), ww - 2, 1, O);
+      r(wx - 1, wy + wh, ww + 2, 2, '#7a4a28');
       if (this.season !== 'winter') {
         const a = fl[hs.x % 4], b = fl[(hs.x + 1) % 4];
-        r(wx, 37, 3, 2, a); r(wx + 4, 37, 3, 2, b); r(wx + 8, 37, 2, 2, a);
-        r(wx + 1, 37, 1, 1, '#fff6d0');
+        for (let k = 0; k < ww; k += 4) r(wx + k, wy + wh + 2, 3, 2, (k / 4) % 2 ? b : a);
+        r(wx + 1, wy + wh + 2, 1, 1, '#fff6d0');
       }
     }
-    for (let i = 0; i < 10; i++) r(-3 + i, 18 - i * 2, w + 6 - i * 2, 2, i % 2 ? RD : ROOF);
-    for (let i = 1; i < 10; i += 3) r(-3 + i + 2, 18 - i * 2, 6, 1, RL);
-    for (let i = 0; i < 10; i++) for (let k = (i % 2) * 3; k < w + 6 - i * 2; k += 6) r(-3 + i + k, 18 - i * 2 + 1, 1, 1, shade(ROOF, -0.35));
-    for (let i = 0; i < 10; i++) { r(-4 + i, 18 - i * 2, 1, 2, '#3d2414'); r(w + 3 - i - 1 + 1, 18 - i * 2, 1, 2, '#3d2414'); }
-    r(6, -1, w - 12, 1, '#3d2414');
-    if (this.season === 'winter') for (let i = 6; i < 10; i++) r(-3 + i, 18 - i * 2, w + 6 - i * 2, 2, i % 2 ? '#e8f0f6' : '#ffffff');
-    r(-3, 18, w + 6, 2, hs.trim); r(-3, 20, w + 6, 1, '#3d2414');
-    r(6, 0, w - 12, 1, hs.trim);
+    // roof: stepped rows with shingles and a dark outline
+    for (let i = 0; i < n; i++) r(-3 + i, RB - i * 2, w + 6 - i * 2, 2, i % 2 ? RD : ROOF);
+    for (let i = 1; i < n; i += 3) r(-3 + i + 2, RB - i * 2, 6, 1, RL);
+    for (let i = 0; i < n; i++) for (let k = (i % 2) * 3; k < w + 6 - i * 2; k += 6) r(-3 + i + k, RB - i * 2 + 1, 1, 1, RS);
+    for (let i = 0; i < n; i++) { r(-4 + i, RB - i * 2, 1, 2, O); r(w + 3 - i, RB - i * 2, 1, 2, O); }
+    r(-4 + n, -1, w + 8 - 2 * n, 1, O);
+    if (this.season === 'winter') for (let i = n - 4; i < n; i++) r(-3 + i, RB - i * 2, w + 6 - i * 2, 2, i % 2 ? '#e8f0f6' : '#ffffff');
+    r(-3, RB, w + 6, 2, hs.trim); r(-3, RB + 2, w + 6, 1, O);
+    r(-3 + n - 1, 0, w + 8 - 2 * n, 1, hs.trim);
+    // round attic window on big houses
+    if (hs.h >= 4) { r(w / 2 - 4, RB - 12, 8, 8, O); r(w / 2 - 3, RB - 11, 6, 6, '#f0d890'); r(w / 2 - 1, RB - 11, 1, 6, O); r(w / 2 - 3, RB - 9, 6, 1, O); }
     if (this.season !== 'winter') {
-      // sunflower pot left of the door
-      r(13, 40, 6, 7, '#3d2414'); r(14, 41, 4, 5, '#b0582e'); r(14, 41, 4, 1, '#d8784a');
-      r(15, 31, 1, 10, '#3f7f2a'); r(13, 35, 2, 2, '#4e9a3c');
-      r(12, 27, 7, 5, '#e8a010'); r(13, 26, 5, 7, '#e8a010'); r(13, 28, 5, 3, '#ffd23f'); r(14, 28, 3, 3, '#6a3a1a');
+      // sunflower pot beside the door
+      const px = dx - 14;
+      r(px, Hh - 8, 6, 7, O); r(px + 1, Hh - 7, 4, 5, '#b0582e'); r(px + 1, Hh - 7, 4, 1, '#d8784a');
+      r(px + 2, Hh - 17, 1, 10, '#3f7f2a'); r(px, Hh - 13, 2, 2, '#4e9a3c');
+      r(px - 1, Hh - 21, 7, 5, '#e8a010'); r(px, Hh - 22, 5, 7, '#e8a010'); r(px, Hh - 20, 5, 3, '#ffd23f'); r(px + 1, Hh - 20, 3, 3, '#6a3a1a');
     }
-    // barrel right of the door
-    r(31, 37, 8, 10, '#3d2414'); r(32, 38, 6, 8, '#9a6234'); r(32, 38, 2, 8, '#b07840');
-    r(32, 40, 6, 1, '#5a5a63'); r(32, 44, 6, 1, '#5a5a63'); r(32, 38, 6, 1, '#c99a62');
-    if (hs.chimney) { r(34, -4, 6, 10, '#3d3d45'); r(35, -3, 4, 9, '#7a7a82'); r(35, -3, 4, 1, '#9a9aa3'); }
+    // barrel beside the door
+    const bx = dx - 8;
+    r(bx, Hh - 11, 7, 10, O); r(bx + 1, Hh - 10, 5, 8, '#9a6234'); r(bx + 1, Hh - 10, 2, 8, '#b07840');
+    r(bx + 1, Hh - 8, 5, 1, '#5a5a63'); r(bx + 1, Hh - 4, 5, 1, '#5a5a63'); r(bx + 1, Hh - 10, 5, 1, '#c99a62');
+    if (hs.chimney) { r(w - 16, -6, 7, 12, O); r(w - 15, -5, 5, 11, '#7a7a82'); r(w - 15, -5, 5, 1, '#9a9aa3'); }
   }
 
   drawNpc(n) {
@@ -1524,11 +1547,12 @@ export class Game {
       for (const hs of HOUSES) {
       const hx = hs.x * T - this.cam.x, hy = hs.y * T - this.cam.y;
       if (hx < -80 || hx > W + 40 || hy < -80 || hy > H + 40) continue;
-      for (const wx of [7, 34]) {
-        c.globalAlpha = 0.55 * a; c.fillStyle = '#ffb850'; c.fillRect(hx + wx, hy + 27, 8, 7);
-        const g = c.createRadialGradient(hx + wx + 4, hy + 31, 1, hx + wx + 4, hy + 34, 22);
+      for (const [wx0, wy, ww, wh] of this.houseWindows(hs)) {
+        const wx = wx0 + 1;
+        c.globalAlpha = 0.55 * a; c.fillStyle = '#ffb850'; c.fillRect(hx + wx, hy + wy + 1, ww - 2, wh - 2);
+        const g = c.createRadialGradient(hx + wx + 4, hy + wy + 5, 1, hx + wx + 4, hy + wy + 8, 22);
         g.addColorStop(0, 'rgba(255,180,80,0.35)'); g.addColorStop(1, 'rgba(255,180,80,0)');
-        c.globalAlpha = a; c.fillStyle = g; c.fillRect(hx + wx - 20, hy + 10, 48, 48);
+        c.globalAlpha = a; c.fillStyle = g; c.fillRect(hx + wx - 20, hy + wy - 16, 48, 48);
       }
       }
       for (const o of this.objects || []) {

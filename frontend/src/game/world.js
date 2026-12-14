@@ -9,17 +9,17 @@ export const WATER = new Set(['w', 'l', 'v', 'o', 'k', 'm', 'u']);
 export const WALK = new Set(['g', 'f', 's', 'd', 'B', 'p', 'q', 'e', 'c']);
 export const TREES = new Set(['T', 'P', 'W']);
 export const HOUSES = [
-  { id: 'home', x: 7, y: 3, w: 3, h: 3, roof: '#c0442f', wall: '#c99a62', trim: '#7a2a1e', chimney: true },
-  { id: 'rosa', x: 19, y: 26, w: 3, h: 3, roof: '#8a4ab8', wall: '#e8d8c0', trim: '#4a2a6a' },
-  { id: 'mae', x: 23, y: 26, w: 3, h: 3, roof: '#d85a3a', wall: '#f0e0c0', trim: '#7a2a1e', chimney: true },
-  { id: 'lily', x: 37, y: 26, w: 3, h: 3, roof: '#e0708a', wall: '#f8ecd8', trim: '#8a3a4a' },
-  { id: 'ben', x: 42, y: 26, w: 3, h: 3, roof: '#3a9a8a', wall: '#d8c8a8', trim: '#1a5a4a' },
-  { id: 'pip', x: 47, y: 26, w: 3, h: 3, roof: '#e8a03a', wall: '#e8d8b0', trim: '#8a5a1a' },
-  { id: 'theo', x: 66, y: 26, w: 3, h: 3, roof: '#4a8a3a', wall: '#b88a5a', trim: '#2a4a1a', chimney: true },
-  { id: 'grit', x: 78, y: 15, w: 3, h: 3, roof: '#6a6a7a', wall: '#a89a88', trim: '#3a3a44' },
-  { id: 'nora', x: 27, y: 26, w: 3, h: 3, roof: '#2a5a9a', wall: '#e8e0d0', trim: '#1a3a6a', chimney: true },
-  { id: 'kai', x: 31, y: 26, w: 3, h: 3, roof: '#e8c83a', wall: '#d8b888', trim: '#8a6a1a' },
-  { id: 'ivy', x: 61, y: 26, w: 3, h: 3, roof: '#5a3a6a', wall: '#a8b890', trim: '#2a1a3a', chimney: true },
+  { id: 'home', x: 6, y: 3, w: 4, h: 4, roof: '#c0442f', wall: '#c99a62', trim: '#7a2a1e', chimney: true },
+  { id: 'rosa', x: 19, y: 25, w: 4, h: 4, roof: '#8a4ab8', wall: '#e8d8c0', trim: '#4a2a6a' },
+  { id: 'mae', x: 24, y: 25, w: 4, h: 4, roof: '#d85a3a', wall: '#f0e0c0', trim: '#7a2a1e', chimney: true },
+  { id: 'lily', x: 34, y: 25, w: 4, h: 4, roof: '#e0708a', wall: '#f8ecd8', trim: '#8a3a4a' },
+  { id: 'ben', x: 39, y: 25, w: 4, h: 4, roof: '#3a9a8a', wall: '#d8c8a8', trim: '#1a5a4a' },
+  { id: 'pip', x: 44, y: 25, w: 4, h: 4, roof: '#e8a03a', wall: '#e8d8b0', trim: '#8a5a1a' },
+  { id: 'ivy', x: 59, y: 25, w: 4, h: 4, roof: '#5a3a6a', wall: '#a8b890', trim: '#2a1a3a', chimney: true },
+  { id: 'nora', x: 64, y: 25, w: 4, h: 4, roof: '#2a5a9a', wall: '#e8e0d0', trim: '#1a3a6a', chimney: true },
+  { id: 'kai', x: 69, y: 25, w: 4, h: 4, roof: '#e8c83a', wall: '#d8b888', trim: '#8a6a1a' },
+  { id: 'theo', x: 74, y: 25, w: 4, h: 4, roof: '#4a8a3a', wall: '#b88a5a', trim: '#2a4a1a', chimney: true },
+  { id: 'grit', x: 78, y: 15, w: 4, h: 4, roof: '#6a6a7a', wall: '#a89a88', trim: '#3a3a44' },
 ];
 export const HOUSE = HOUSES[0];
 export const SHOP = { x: 14, y: 26, w: 4, h: 3 };
@@ -153,10 +153,10 @@ function build() {
     if (hs.id === 'home') continue;
     if (hs.id === 'grit') {
       for (let y = 13; y <= hs.y + hs.h; y++) path(hs.x - 1, y);
-      for (let x = hs.x - 1; x <= hs.x + 1; x++) path(x, hs.y + hs.h);
+      for (let x = hs.x - 1; x <= hs.x + Math.floor(hs.w / 2); x++) path(x, hs.y + hs.h);
       for (let x = 77; x <= hs.x; x++) { path(x, 12); path(x, 13); }
     } else {
-      for (let y = hs.y + hs.h; y <= 30; y++) path(hs.x + 1, y);
+      for (let y = hs.y + hs.h; y <= 30; y++) path(hs.x + Math.floor(hs.w / 2), y);
     }
   }
   g[BIN.y][BIN.x] = 'X';

@@ -35,7 +35,7 @@ export const NPCS = [
     ],
   },
   {
-    id: 'mae', name: 'Mae', home: [24, 30], radius: 2,
+    id: 'mae', name: 'Mae', home: [26, 30], radius: 2,
     look: { body: 0, hairStyle: 1, hairColor: 3, skin: 1, shirt: 0, pants: 1, shoes: 0 },
     intro: ["Hi there! I'm Mae, the village baker. Smell that? Fresh bread every morning!"],
     quests: {
@@ -90,7 +90,7 @@ export const NPCS = [
     chatter: ["I heard there's a glowing fish in the cave! Spooky!", "Race you to the beach! ...Okay, maybe later."],
   },
   {
-    id: 'theo', name: 'Theo', home: [67, 31], radius: 3,
+    id: 'theo', name: 'Theo', home: [76, 31], radius: 3,
     look: { body: 1, hairStyle: 0, hairColor: 1, skin: 4, shirt: 1, pants: 0, shoes: 0 },
     intro: ["Hey. Theo. Carpenter. I built most of the bridges and docks around here."],
     quests: {
@@ -116,7 +116,7 @@ export const NPCS = [
     chatter: ["The cave pool has fish that have never seen sunlight.", "Watch your energy when you're mining!"],
   },
   {
-    id: 'nora', name: 'Captain Nora', home: [28, 30], radius: 3,
+    id: 'nora', name: 'Captain Nora', home: [66, 31], radius: 3,
     look: { body: 0, hairStyle: 18, hairColor: 7, skin: 3, shirt: 6, pants: 0, shoes: 0 },
     intro: [
       "Ahoy there, landlubber! Captain Nora, retired. Forty years on the open sea, now I just watch it from my porch.",
@@ -132,7 +132,7 @@ export const NPCS = [
     chatter: ["Red sky at night, sailor's delight!", "The sea gives, and the sea takes. Mostly it takes my hat.", "Watch the weather. Storms bring strange fish."],
   },
   {
-    id: 'kai', name: 'Kai', home: [33, 31], radius: 4,
+    id: 'kai', name: 'Kai', home: [71, 31], radius: 4,
     look: { body: 1, hairStyle: 3, hairColor: 2, skin: 4, shirt: 2, pants: 0, shoes: 1 },
     intro: [
       "Whoa, are you the new fisher?! I'm Kai! I'm gonna be the BEST fisher in the whole valley someday!",
@@ -148,7 +148,7 @@ export const NPCS = [
     chatter: ["I practiced casting all morning! I hit a duck. It was fine.", "Someday I'll catch a legendary fish. You'll see!", "Mom says I smell like a pond. Thanks, Mom!"],
   },
   {
-    id: 'ivy', name: 'Ivy', home: [62, 31], radius: 3,
+    id: 'ivy', name: 'Ivy', home: [61, 31], radius: 3,
     look: { body: 0, hairStyle: 1, hairColor: 9, skin: 0, shirt: 7, pants: 2, shoes: 2 },
     intro: [
       "...Oh. A visitor. I'm Ivy. I make remedies from plants and mushrooms.",
