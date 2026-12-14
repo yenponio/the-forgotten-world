@@ -210,6 +210,12 @@ export function drawCharacter(ctx, ox, oy, look, dir = 'down', frame = 0, bob = 
     r(6 + sw, ty + 5, 2, 1, SK);
   }
 
+  // dark separation lines between parts (neck, waist, legs)
+  const LINE = shade(SH, -0.55);
+  r(4, ty, 6, 1, shade(SK, -0.35));
+  if (!side) { r(6, 17, 1, 3, shade(PA, -0.5)); r(3, ty + 1, 1, 4, SHD); r(10, ty + 1, 1, 4, LINE); }
+  else { r(5, ty + 1, 1, 4, LINE); }
+
   // ---------------- head & face
   const hy = -b;
   r(3, 3 + hy, 8, 7, SK); r(2, 4 + hy, 10, 5, SK); r(4, 10 + hy, 6, 1, SKD);
@@ -260,6 +266,17 @@ export function drawCharacter(ctx, ox, oy, look, dir = 'down', frame = 0, bob = 
     if (up) H(2, 5, 10, 3); else if (side) H(2, 5, 3, 2);
     if (st === 'buzzcut') { H(4, 1, 1, 1, HD); H(8, 2, 1, 1, HD); H(5, 3, 1, 1, HD); }
     if (st === 'slickedback') { H(3, 1, 8, 1, HL); H(4, 3, 6, 1, HL); }
+  }
+  // Terraria-style shaggy volume: spiky tufts poking out all around
+  const shaggy = !capOnly && !['afro', 'curly', 'topbun', 'twinbuns', 'bowlcut', 'slickedback'].includes(st);
+  if (shaggy) {
+    H(1, 1, 1, 3); H(12, 1, 1, 3, HD); H(0, 3, 1, 2); H(13, 3, 1, 2, HD);
+    H(2, -1, 2, 1); H(5, -1, 2, 1, HL); H(9, -1, 2, 1); H(11, 0, 1, 1, HD);
+    H(4, -2, 1, 1); H(8, -2, 1, 1, HL);
+    // dark strands for depth
+    H(4, 1, 1, 2, HD); H(7, 2, 1, 2, HD); H(10, 1, 1, 2, HD); H(5, 3, 1, 1, HD);
+    if (side) { H(0, 5, 2, 3); H(1, 8, 1, 2, HD); H(6, 5, 1, 2); H(4, 6, 1, 2, HD); }
+    else if (up) { H(1, 5, 1, 4); H(12, 5, 1, 4, HD); H(4, 7, 1, 2, HD); H(8, 6, 1, 3, HD); }
   }
   const longSides = () => {
     if (down) { H(1, 5, 2, 9); H(11, 5, 2, 9, HD); }
