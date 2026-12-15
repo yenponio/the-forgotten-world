@@ -2,8 +2,9 @@
 import { G } from './engine.js';
 import { T, PROPS, cabin, hash, pixText } from './art.js';
 import { audio } from './audio.js';
-import { LOCKERS } from './world.js';
+import { LOCKERS, INTERIORS } from './world.js';
 import { bridge, toast } from './bridge.js';
+import { controlsHint } from './input.js';
 import { ITEMS, LORE, HIDDEN_LORE } from './story.js';
 
 const F = () => G.flags;
@@ -75,10 +76,12 @@ G.hooks.music = (id) => {
   if (f.title) return 'menu';
   if (id === 'town') return (f.stage || 0) >= 2 ? 'townlate' : 'town';
   if (id === 'debug') return null;
+  if (id.startsWith('in_')) return 'room';
   return { room: 'room', cabin: 'room', forest: 'forest', facility: 'facility', final: 'final' }[id];
 };
 G.hooks.ambience = (id) => {
   if (id === 'town') return (F().stage || 0) >= 2 && !F().ending ? ['wind', 'static'] : ['wind'];
+  if (id.startsWith('in_')) return ['room'];
   return { room: ['room'], cabin: ['room'], debug: ['static', 'hum'], forest: ['wind', 'rain'], facility: ['hum'], final: ['void'] }[id] || [];
 };
 G.hooks.rackFlicker = (tx, ty) => tx === 26 && ty === 5 && !G.has('origin_a');
@@ -101,31 +104,38 @@ G.hooks.objective = () => {
   const hidden = HIDDEN_LORE.filter((k) => f.lore?.[k]).length;
   if (f.ch === 1) main = f.pcUsed ? 'Leave the room.' : 'Look around the room.';
   else if (f.ch === 2) {
-    if (!f.metMira) main = 'Explore the town.';
-    else {
-      main = `Collect the memory fragments (${frags()}/3).`;
-      if (!f.gateOpen) opt.unshift('Find the password for the north gate.');
-      else opt.unshift('Go north into the forest.');
-      if (!G.has('fragment1')) opt.unshift('Something in town is about to be deleted...');
-    }
+    // one clear next step at a time; the arrow (G.hooks.target) points at the same place
+    if (!f.metMira) { main = 'Explore the town.'; opt.push('Someone is waiting near the north gate.'); }
+    else if (!G.has('fragment1')) {
+      main = f.millerGone ? 'Pick up the glowing fragment where the house stood.' : 'Go to the house by the frozen pond (south-east).';
+      opt.push('Mira: "A house near the pond feels thin."');
+    } else if (!f.gateOpen) {
+      main = 'Open the north gate. The keypad wants a name.';
+      opt.push(f.readStone ? 'The memorial stone reads: E _ _ A' : 'Read the memorial stone in the fenced garden (south-west).');
+      opt.push(f.readDrawing ? "Anna's drawing reads: _ L L _" : "Look inside Anna's house (north-east).");
+      if (f.readStone || f.readDrawing) opt.push('Type the name at the keypad beside the gate.');
+    } else { main = 'Go north through the gate into the forest.'; opt.push('The other two fragments are in the forest.'); }
+    opt.push(`Memory fragments (${frags()}/3)`);
   } else if (f.ch === 3) {
     if (frags() < 3) main = `Collect the memory fragments (${frags()}/3).`;
     else main = 'Bring the fragments to the hatch in the terminal grove.';
-    if (!f.termSolved) opt.push('Activate the memory terminals in the right order.');
+    if (!f.termSolved) opt.push(G.has('carving') ? 'Wake the terminals in order: SUN, then MOON, then STAR.' : 'Read the carving on the big old tree in the grove (north).');
+    if (!G.has('fragment2')) opt.push('A fragment rests at the shrine (north-west).');
     if (f.metUnit07 && !f.unit07Helped) opt.push("Find Unit 07's music box in the east clearing.");
+    opt.push('If the Null sees you, hide in tall grass and stand still.');
   } else if (f.ch === 4) {
-    if (!f.truth) main = 'Find out what this facility is.';
-    else if (!G.has('rootkey')) main = 'Find a way to open the core.';
+    if (!f.truth) { main = 'Find out what this facility is.'; opt.push('Use the Save Manager terminal in the server hall (north).'); }
+    else if (!G.has('rootkey')) { main = 'Find a way to open the core.'; opt.push('Locker 4 in the locker room (south) holds a key. Its code is the number this place keeps showing you.'); }
     else if (!f.coreOpen) main = 'Reach the core door at the end of the corridor.';
     else main = 'Enter the core.';
-    if (!f.miraSecret) opt.push('Search the admin office.');
+    if (!f.miraSecret) opt.push('Optional: search the admin office (south-east).');
   } else if (f.ch === 5) {
     const n = remDone();
-    if (n < 5) main = `Help the town remember, or let it rest (${n}/5).`;
+    if (n < 5) { main = `Help the town remember, or let it rest (${n}/5).`; opt.push('Talk to everyone with a ! above their head.'); }
     else if (!f.miraCabin) main = 'Someone is waiting by your house.';
     else main = 'Go home. The door is warm.';
-    opt.push('Avoid the Null.');
-  } else if (f.ch === 6) main = f.cabinDone ? 'Step into the fire.' : 'Remember.';
+    opt.push('Avoid the Null. Tall grass hides you.');
+  } else if (f.ch === 6) { main = f.cabinDone ? 'Step into the fire.' : 'Remember.'; if (!f.cabinDone) opt.push('Look around the cabin, then go to the fireplace.'); }
   else if (f.ch === 7) main = 'Decide what happens to the forgotten world.';
   const lost = ['lost1', 'lost2'].filter((k) => G.has(k)).length;
   if (lost) opt.push(`Lost fragments (${lost}/2)`);
@@ -136,6 +146,49 @@ G.hooks.objective = () => {
     sec.push(f.unit07Helped ? '??? A promise kept to the child' : '??? Someone small is still waiting');
   }
   return { chapter: f.ch, main, opt, sec, ready: secretReady() };
+};
+
+// where the objective arrow points: { map, x, y } in pixels, or null for no arrow
+G.hooks.target = () => {
+  const f = F();
+  if (f.title || f.ending) return null;
+  const at = (map, tx, ty) => ({ map, x: cx(tx), y: fy(ty) - 16 });
+  if (f.ch === 1) return f.pcUsed ? { map: 'room', x: 104, y: 150 } : { map: 'room', x: 144, y: 48 };
+  if (f.ch === 2) {
+    if (!f.metMira) return at('town', 20, 4);
+    if (!G.has('fragment1')) return f.millerGone ? at('town', 34, 21) : at('town', 34, 24);
+    if (!f.gateOpen) {
+      if (!f.readStone) return at('town', 8, 27);
+      if (!f.readDrawing && G.mapId === 'in_anna') return { map: 'in_anna', x: cx(4), y: 30 };
+      return at('town', 24, 3);
+    }
+    return at('town', 23, 2);
+  }
+  if (f.ch === 3) {
+    if (G.mapId === 'town') return at('town', 23, 2);
+    if (!G.has('carving')) return at('forest', 19, 5);
+    if (!f.termSolved) { const next = ['sun', 'moon', 'star'][(f.seq || []).length] || 'sun'; const [tx, ty] = TERM[next]; return at('forest', tx, ty); }
+    if (!G.has('fragment2')) return at('forest', 7, 8);
+    return at('forest', 24, 9);
+  }
+  if (f.ch === 4) {
+    if (!f.truth) return at('facility', 14, 4);
+    if (!G.has('rootkey')) return at('facility', LOCKERS[3], 18);
+    return at('facility', 43, 13);
+  }
+  if (f.ch === 5) {
+    if (remDone() < 5) {
+      const rem = f.rem || {};
+      const p = G.player;
+      const left = ['eli', 'anna', 'nell', 'tom', 'benny'].filter((id) => !rem[id]).map((id) => G.ent(id)).filter(Boolean);
+      left.sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y));
+      return left[0] ? { map: 'town', x: left[0].x, y: left[0].y - 30 } : null;
+    }
+    return at('town', 6, 8);
+  }
+  if (f.ch === 6) return { map: 'cabin', x: 112, y: 30 };
+  if (f.ch === 7) return { map: 'final', x: 160, y: 50 };
+  return null;
 };
 
 G.hooks.newGame = async () => {
@@ -155,8 +208,9 @@ G.hooks.newGame = async () => {
     await G.wait(0.5);
     await G.say(['The computer on the desk has turned itself on.', 'you|I don\'t remember turning it on. ~ I don\'t remember anything.']);
   });
+  await G.tutorial();
   bridge.set({ hud: true });
-  toast('WASD / Arrows to move  ·  E to interact', 'hint', 6000);
+  toast(controlsHint(), 'hint', 6000);
   G.pendingAutosave = true;
 };
 
@@ -290,15 +344,119 @@ async function useMirror() {
 // ================================================================ TOWN (chapter 2)
 const HOUSES = [
   { id: 'home', x: 4, y: 4, wall: '#6a8ac8', roof: '#4a4a7a', door: '#c84a4a', label: 'Your house', use: async () => { await G.warp('room', 6, 9, 'up'); } },
-  { id: 'shop', x: 11, y: 4, wall: '#d8913f', roof: '#7a4a36', sign: 'SHOP', use: () => G.say(['CLOSED. A note on the door: "Find me at the stall! — Eli"']) },
-  { id: 'anna', x: 28, y: 4, wall: '#c8a0b8', roof: '#6a3a5a', use: (s) => G.say(s === 'dark'
-    ? ['Locked. The windows have gone dark.', 'Through the glass you can see two plates on the table. One is dusty.']
-    : ['Locked. Through the window, you can see a small bed that has been made very neatly. It has not been slept in for a long time.']) },
-  { id: 'hall', x: 35, y: 4, wall: '#a8b0c8', roof: '#3a4a6a', sign: 'HALL', use: (s) => G.say(s === 'ok'
-    ? ['TOWN HALL. A sign on the door: "MEETING TODAY: WHO ARE WE FORGETTING?"']
-    : s === 'boarded' ? ['The Town Hall is boarded up.', 'You are fairly sure it wasn\'t a minute ago.'] : ['There is less of the Town Hall than there should be.']) },
-  { id: 'miller', x: 32, y: 20, wall: '#b8885a', roof: '#5a4a3a', door: '#4a7a5a', use: () => G.say(['You knock. Nobody answers. Gus must be out shoveling.']) },
+  { id: 'shop', x: 11, y: 4, wall: '#d8913f', roof: '#7a4a36', sign: 'SHOP', use: (s) => (s === 'ok'
+    ? enterHouse('shop', ['A note on the door: "Find me at the stall! — Eli"', 'Under it, smaller: "Door\'s open. Don\'t touch the jars."'])
+    : G.say(['CLOSED. The note on the door has faded until it is just paper.'])) },
+  { id: 'anna', x: 28, y: 4, wall: '#c8a0b8', roof: '#6a3a5a', use: (s) => enterHouse('anna', s === 'dark'
+    ? ['The windows have gone dark. ~ The door is still unlocked.']
+    : ['The door is unlocked. It opens without a sound, like it was expecting you.']) },
+  { id: 'hall', x: 35, y: 4, wall: '#a8b0c8', roof: '#3a4a6a', sign: 'HALL', use: (s) => (s === 'ok'
+    ? enterHouse('hall', ['TOWN HALL. A sign on the door: "MEETING TODAY: WHO ARE WE FORGETTING?"'])
+    : s === 'boarded' ? enterHouse('hall', ['The Town Hall is boarded up.', 'You are fairly sure it wasn\'t a minute ago.', 'One of the boards is loose. You squeeze through.'])
+    : G.say(['There is less of the Town Hall than there should be.'])) },
+  { id: 'miller', x: 32, y: 20, wall: '#b8885a', roof: '#5a4a3a', door: '#4a7a5a', use: () => enterHouse('miller', ['You knock. Nobody answers. Gus must be out shoveling.', 'The door isn\'t locked. People here don\'t lock their doors.']) },
 ];
+
+// ---------------------------------------------------------------- house interiors
+async function enterHouse(id, firstLines) {
+  if (G.chaseT > 0) { audio.sfx('error'); return G.say(['Not now. Something is right behind you.']); }
+  if (firstLines && once('knock_' + id)) await G.say(firstLines);
+  const [dx, dy] = INTERIORS[id].door;
+  await G.warp('in_' + id, dx, dy - 1, 'up');
+}
+// exit door at the bottom wall; walks you back out in front of the house
+function houseExit(id) {
+  const h = HOUSES.find((x) => x.id === id);
+  const [dx, dy] = INTERIORS[id].door;
+  G.add({
+    id: 'exit', x: cx(dx), y: fy(dy), sortY: fy(dy) + 3, ibox: [dx * T, dy * T - 6, 16, 16], label: 'Leave',
+    draw(c, x, y) {
+      c.fillStyle = '#08070d'; c.fillRect(x - 9, y - 12, 18, 12);
+      c.fillStyle = '#7a4a36'; c.fillRect(x - 8, y - 11, 16, 10);
+      c.fillStyle = '#ffe08a'; c.fillRect(x + 4, y - 7, 2, 2);
+    },
+    light: { r: 22, dy: -6, col: 'rgba(200,220,255,0.12)' },
+    use: () => G.warp('town', h.x + 2, h.y + 4, 'down'),
+  });
+}
+// something hung on the back wall (drawing, photo): a small frame you can examine
+const wallSpot = (id, tx, label, lines, paper = '#e8e2d0') => G.add({
+  id, x: cx(tx), y: 42, sortY: 30, ibox: [tx * T - 3, 30, 22, 20], label,
+  draw(c, x, y) { c.fillStyle = '#2a1a14'; c.fillRect(x - 7, y - 14, 14, 11); c.fillStyle = paper; c.fillRect(x - 6, y - 13, 12, 9); c.fillStyle = '#6a3a5a'; c.fillRect(x - 3, y - 10, 2, 4); c.fillRect(x + 1, y - 9, 3, 3); },
+  use: () => (typeof lines === 'function' ? lines() : G.say(lines)),
+});
+
+POP.in_shop = () => {
+  houseExit('shop');
+  G.add({ id: 'rug', x: 104, y: 112, img: () => PROPS.rug(), sortY: 0 });
+  G.add({ id: 'window', x: 152, y: 46, img: () => PROPS.window('night'), sortY: 30, ibox: [142, 32, 22, 18], label: 'Window',
+    use: () => G.say(['From here you can see the stall in the plaza. Eli is standing behind it.', 'He is not moving. He is waiting for a customer.']) });
+  prop('shelf1', PROPS.shelf(), 56, 66, { bx: 44, by: 52, bw: 24, bh: 14, label: 'Shelf', use: () => G.say(['Jars of buttons, sorted by colour.', 'Every jar is labelled with a date. Every date is today.']) });
+  prop('shelf2', PROPS.shelf(), 84, 66, { bx: 72, by: 52, bw: 24, bh: 14, label: 'Shelf', use: () => G.say(['Lamp oil, candles, matches, more candles.', 'A hand-written sign: FOR WHEN THE LIGHTS GO OUT. ~ Underneath, in different ink: THEY WILL.']) });
+  prop('counter', PROPS.table(), 150, 104, { bx: 136, by: 92, bw: 28, bh: 12, label: 'Counter', use: () => G.say(F().stage >= 1
+    ? ['The ledger on the counter is open.', 'Every customer\'s name has been crossed out. ~ Then written in again. ~ Then crossed out.']
+    : ['The ledger on the counter is open.', 'Today\'s only entry: "1 lamp. Paid in snow." ~ Eli has drawn a small smiley face next to it.']) });
+  prop('crate', PROPS.cardboard(), 56, 130, { label: 'Crate', use: () => G.say(['A crate marked RETURNS.', 'Inside: a single mitten, a broken compass, and a photograph with the face cut out.']) });
+  prop('plant', PROPS.plant(), 180, 132, { label: 'Plant', use: () => G.say(['A plastic plant with a price tag on it. ~ The price has been scratched off.']) });
+};
+
+POP.in_anna = () => {
+  houseExit('anna');
+  G.add({ id: 'window', x: 112, y: 46, img: () => PROPS.window('night'), sortY: 30, ibox: [102, 32, 22, 18], label: 'Window',
+    use: () => G.say(['Snow, falling past the glass.', 'Someone has drawn a little face in the frost on the inside. ~ It is the right height for a child.']) });
+  prop('bed', PROPS.bed(false), 48, 80, { bx: 40, by: 48, bw: 16, bh: 32, label: 'Small bed', use: async () => {
+    const f = F();
+    await G.say(f.annaElla
+      ? ['A small bed, made very neatly.', 'The stuffed rabbit has been moved to the windowsill. ~ So it can watch for her.']
+      : ['A small bed, made very neatly.', 'There is a stuffed rabbit on the pillow. It is facing the door. ~ Waiting.']);
+    const r = await G.ask('Something is tucked under the pillow.', ['Look', 'Leave it']);
+    if (r !== 0) return;
+    await G.say(['A letter, folded into a very small square. Crayon, in big careful letters:', '"DEAR MAMA. WHEN I AM BIG I WILL MAKE YOU BREAKFAST. YOU CAN SLEEP IN. I WILL NOT BURN IT."',
+      f.gateOpen ? '"LOVE, ELLA. AGE 6."' : '"LOVE, ____. AGE 6." ~ The name has been scribbled out. Not by a child. By something that pressed very hard.']);
+    if (f.gateOpen && once('ellaLetter')) await G.say(['you|...', 'you|I never even met her.', 'you|So why can\'t I stop crying?']);
+  } });
+  prop('table', PROPS.table(), 112, 100, { bx: 98, by: 88, bw: 28, bh: 12, label: 'Table', use: () => G.say(F().annaElla
+    ? ['Both plates have been wiped clean.', 'On the second one, Anna has left a pair of tiny knitted mittens.', 'Ella hated mittens. ~ Anna knitted them anyway. Every winter. One size bigger each time.']
+    : ['Two plates on the table.', 'One has crumbs on it. ~ The other is covered in dust. It has been set every day for a very long time.']) });
+  G.add({ id: 'drawing', x: cx(4), y: 42, sortY: 30, ibox: [4 * T - 3, 30, 22, 20], label: 'Drawing',
+    draw(c, x, y) { c.fillStyle = '#2a1a14'; c.fillRect(x - 7, y - 14, 14, 11); c.fillStyle = '#e8e2d0'; c.fillRect(x - 6, y - 13, 12, 9); c.fillStyle = '#6a3a5a'; c.fillRect(x - 3, y - 10, 2, 4); c.fillStyle = '#e2c040'; c.fillRect(x + 1, y - 9, 3, 3); },
+    use: async () => {
+      await G.say(['A crayon drawing pinned to the wall: a house, a tall woman, a small girl in a yellow dress.', 'The girl has been erased so hard the paper tore.', 'Along the bottom, in wobbly letters, a name. The first and last letters are rubbed out:', '_  L  L  _']);
+      if (!F().readDrawing) { G.setFlag('readDrawing'); G.updateObjective(); if (F().readStone) await G.say(['you|_ L L _. ~ And the memorial stone said E _ _ A.']); }
+    } });
+  prop('plant', PROPS.plant(), 144, 120, { label: 'Plant', use: () => G.say(['A real plant. Someone still waters it.']) });
+};
+
+POP.in_hall = () => {
+  houseExit('hall');
+  prop('board', PROPS.board(), 216, 66, { label: 'Notice board', use: () => G.say(F().stage >= 1
+    ? ['TOWN REGISTER. Fifty-two lines.', 'Most of them are blank. ~ Not erased. Blank. As if nobody was ever written there.', 'You count the chairs. ~ There are fifty-two.']
+    : ['MEETING TODAY: WHO ARE WE FORGETTING?', 'Agenda item 1: "Count everyone." ~ Agenda item 2 has been torn off.']) });
+  for (const [i, [x, y]] of [[72, 104], [104, 104], [168, 104], [200, 104], [72, 136], [104, 136], [168, 136], [200, 136]].entries())
+    prop('bench' + i, PROPS.bench(), x, y, { label: 'Bench', use: () => G.say(i % 3
+      ? ['A long wooden bench. Every seat is warm, like everyone only just stood up.']
+      : ['Carved into the bench: a name. ~ You read it twice. You cannot keep it in your head.']) });
+  prop('lectern', PROPS.table(), 136, 88, { bx: 122, by: 76, bw: 28, bh: 12, label: 'Lectern', use: () => G.say(['A speech on the lectern, in neat handwriting.', '"We are gathered here because someone is missing. ~ If you know who, please raise your hand."', 'The rest of the page is blank.']) });
+  prop('lostfound', PROPS.cardboard(), 232, 136, { label: 'Lost & found', use: () => G.say(['A crate labelled LOST & FOUND.', 'Small mittens. A yellow hair ribbon. A scarf with a name sewn into it. A single tiny boot.', 'Nobody has come back for any of them.', 'The name tags are still there. ~ The ink has gone pale, as if it is being forgotten too.']) });
+  prop('plantL', PROPS.plant(), 40, 72, { label: 'Plant', use: () => G.say(['A potted fern. Its leaves all point at the door.']) });
+  prop('plantR', PROPS.plant(), 232, 72, { label: 'Plant', use: () => G.say(['A potted fern. Its leaves all point at the door.']) });
+};
+
+POP.in_miller = () => {
+  houseExit('miller');
+  G.add({ id: 'rug', x: 104, y: 112, img: () => PROPS.rug(), sortY: 0 });
+  G.add({ id: 'window', x: 104, y: 46, img: () => PROPS.window('night'), sortY: 30, ibox: [94, 32, 22, 18], label: 'Window',
+    use: () => G.say(['Through the window you can see Gus outside, shovelling the same patch of snow.', 'It keeps falling back.']) });
+  prop('bed', PROPS.bed(true), 48, 80, { bx: 40, by: 48, bw: 16, bh: 32, label: 'Bed', use: () => G.say(['An old bed with a patchwork quilt.', 'Forty squares. Each one stitched with a year. ~ The last square is empty.']) });
+  prop('shelf', PROPS.shelf(), 164, 66, { bx: 152, by: 52, bw: 24, bh: 14, label: 'Shelf', use: () => G.say(['Paint cans. Dozens of them.', 'Every one is the same shade of green. ~ The colour of the front door.']) });
+  prop('table', PROPS.table(), 104, 104, { bx: 90, by: 92, bw: 28, bh: 12, label: 'Table', use: () => G.say(['Two mugs of cocoa.', 'One is still warm. ~ The other has a faded lipstick mark on the rim. It has been poured fresh every morning, and nobody has drunk from it in eleven years.', 'A note in shaky handwriting: "Remember to remember the door colour." ~ It has been underlined so many times the pen went through.']) });
+  wallSpot('photo', 9, 'Photo', ['A wedding photo. A young Gus in a borrowed suit, and a woman laughing so hard she has closed her eyes.', 'On the back, in pencil: "Gus & Martha. The green door, our first day."']);
+  wallSpot('letter', 3, 'Letter', async () => {
+    await G.say(['A letter in a frame, the paper soft from being held.', '"Gus — ~ I know you\'ll start forgetting things after I\'m gone. That\'s alright, love. Everybody does."', '"Paint the door green every spring. ~ Then I\'ll know you still remember me."', '"— Martha"']);
+    if (once('readMartha')) await G.say(['you|...', 'you|He told me he can\'t remember what colour the door is.']);
+  }, '#f0e8d8');
+  prop('plant', PROPS.plant(), 180, 132, { label: 'Plant', use: () => G.say(['A cactus in a chipped pot. It is the only thing in the house that looks new.']) });
+};
 
 POP.town = () => {
   const f = F();
@@ -332,7 +490,10 @@ POP.town = () => {
   prop('bench2', PROPS.bench(), cx(9) + 4, 11 * T + 12, { w: 26, h: 4 });
   G.add({ id: 'snowman', x: cx(16), y: 20 * T + 14, dir: 'down', img: (e) => PROPS.snowman(e.dir || 'down'), solid: true, w: 12, h: 5, label: 'Snowman', use: () => G.say(bump('snowman') ? ['It is facing you again.', 'You didn\'t see it move.'] : ["One of Benny's snowmen. Its coal eyes seem to follow you around."]) });
   // garden & memorial
-  prop('stone', PROPS.stone(), cx(8) + 8, 27 * T + 12, { label: 'Memorial stone', use: () => G.say(['A memorial stone, half buried in snow.', '"IN MEMORY OF THE FIRST WE FORGOT."', 'The name underneath has been worn smooth. Only a few letters remain:', 'E  _  _  A']) });
+  prop('stone', PROPS.stone(), cx(8) + 8, 27 * T + 12, { label: 'Memorial stone', use: async () => {
+    await G.say(['A memorial stone, half buried in snow.', '"IN MEMORY OF THE FIRST WE FORGOT."', 'The name underneath has been worn smooth. Only a few letters remain:', 'E  _  _  A']);
+    if (!F().readStone) { G.setFlag('readStone'); G.updateObjective(); if (F().readDrawing) await G.say(["you|E _ _ A. ~ And Anna's drawing said _ L L _."]); }
+  } });
   prop('mailbox', PROPS.mailbox(), cx(32), 9 * T + 6, { label: 'Mailbox', use: async () => {
     if (!G.has('drawing')) { await G.say(["Anna's mailbox. A child's drawing is pinned to it."]); G.give('drawing', true); }
     await G.readDoc('drawing');
@@ -376,6 +537,12 @@ POP.town = () => {
       draw(c, x, y) { for (let i = 0; i < 4; i++) { c.fillStyle = ['#0f3a24', '#1a5a3a', '#0f3a24', '#05040a'][i]; c.fillRect(x - 7, y - 30 + i * 4, 14, 3); } c.fillStyle = '#3fff9f'; c.fillRect(x - 7, y - 31, 14, 1); },
       use: async () => { if (!once('debugWarned')) { await G.warp('debug', 3, 4, 'down'); return; } const r = await G.ask('Stairs going down, into the green dark. They were not here before.', ['Go down', 'Stay']); if (r === 0) await G.warp('debug', 3, 4, 'down'); },
     });
+    G.add({ id: 'brush', x: cx(36) + 2, y: fy(24), sortY: fy(24), ibox: [36 * T - 2, 23 * T, 20, 18], label: 'Paintbrush',
+      draw(c, x, y) { c.fillStyle = '#7a5a3a'; c.fillRect(x - 5, y - 3, 8, 2); c.fillStyle = '#c8c8d0'; c.fillRect(x + 3, y - 3, 2, 2); c.fillStyle = '#4a9a5a'; c.fillRect(x + 5, y - 3, 3, 2); },
+      use: async () => {
+        await G.say(['A paintbrush, lying in the snow where the front door used to be.', 'The bristles are still wet. ~ Green.']);
+        if (once('brushSeen')) await G.say(['you|He remembered after all. ~ Right at the end, he remembered.', 'you|...', 'you|Why does that make it worse.']);
+      } });
     G.add({ id: 'voidglint', x: cx(34), y: 24 * T, sortY: 19 * T, draw(c, x, y, t) { for (let i = 0; i < 6; i++) if (hash(i, Math.floor(t * 4), 9) < 0.4) { c.fillStyle = '#3fff9f'; c.fillRect(x - 40 + Math.floor(hash(i, 1, Math.floor(t * 4)) * 80), y - 64 + Math.floor(hash(2, i, Math.floor(t * 4)) * 64), 1, 1); } } });
   }
   // the pond is the only open water left
@@ -461,7 +628,12 @@ async function useGatePanel() {
     G.glitch(0.15, 0.3);
     f.gateFails = (f.gateFails || 0) + 1;
     await G.terminal(['ACCESS DENIED.', `"${v.toUpperCase().slice(0, 16)}" IS NOT A NAME THIS TOWN REMEMBERS FORGETTING.`]);
-    if (f.gateFails === 2) await G.say(['you|The first one they forgot... ~ The noticeboard, the people here. Someone must remember a piece of it.']);
+    // hints get stronger with every wrong answer
+    const n = f.gateFails;
+    if (n === 1) await G.say(['you|The first one they forgot... ~ Someone must remember a piece of it.']);
+    else if (n === 2) await G.say([f.readStone ? 'you|The memorial stone said E _ _ A. ~ Four letters.' : 'you|Mira said stones remember longer than people. ~ The memorial garden, south-west.']);
+    else if (n === 3) await G.say([f.readDrawing ? "you|E _ _ A on the stone. _ L L _ on Anna's drawing." : "you|Anna sets two plates every morning. ~ Her house is north-east. Maybe there's something inside."]);
+    else await G.say(['you|E... ~ L... ~ L... ~ A.']);
   }
 }
 
@@ -661,7 +833,14 @@ async function talkPim() {
 }
 
 async function talkGus() {
-  return G.say(['gus|Mornin\'. Shoveling snow. It always comes back. ~ So do I.']);
+  const n = bump('gus');
+  const L = [
+    ['gus|Mornin\'. Shoveling snow. It always comes back. ~ So do I.'],
+    ['gus|My Martha used to bring me cocoa out here. ~ Stood right where you\'re standing. Told me I\'d missed a spot.', 'gus|I always had. ~ I think I missed them on purpose.'],
+    ['gus|She\'s been gone eleven winters now.', 'gus|I still make two cups in the morning. ~ Habit. ~ Don\'t tell anyone.'],
+    ['gus|You go on. ~ I\'ve got a door to paint come spring.'],
+  ];
+  return G.say(L[Math.min(n, L.length - 1)]);
 }
 
 // ================================================================ DEBUG ROOM (hidden, under the deleted house)
@@ -779,9 +958,8 @@ async function useTerminal(sym) {
     audio.sfx('alarm');
     G.glitch(0.5, 0.8);
     G.shake(3, 0.5);
-    await G.terminal(['> SEQUENCE ERROR.', '> MEMORY ORDER CORRUPTED. RESETTING.', '> NOTIFYING: NULL'], { red: true });
-    const n = G.ent('null');
-    if (n) { n.x = cx(24); n.y = fy(12); G.nullDetect(n, 2.5); }
+    await G.terminal(['> SEQUENCE ERROR.', '> MEMORY ORDER CORRUPTED. RESETTING.'], { red: true });
+    await G.say([G.has('carving') ? 'you|The tree said the order. ~ Sun, then moon, then star.' : 'you|Wrong order. ~ Something carved on the old tree might say the right one.']);
     return;
   }
   audio.sfx('term');
@@ -993,7 +1171,12 @@ POP.facility = () => {
         G.give('rootkey');
         G.add({ id: 'zReveal', zone: [2, 12, 43, 13], enter: miraReveal });
         G.pendingAutosave = true;
-      } else { audio.sfx('error'); await G.terminal(['INCORRECT CODE.'], { red: true }); }
+      } else {
+        audio.sfx('error');
+        await G.terminal(['INCORRECT CODE.'], { red: true });
+        const n = (F().lockerFails = (F().lockerFails || 0) + 1);
+        await G.say([n === 1 ? 'you|Four digits. ~ What number does this whole place keep showing me?' : n === 2 ? 'you|Error 404. Page not found. ~ Everything here is 404.' : 'you|Zero, four, zero, four.']);
+      }
     });
   }
   G.add({ id: 'note', x: cx(20), y: fy(25), img: PROPS.printout(), label: 'Note', use: () => G.say(['A crumpled note:', '"R.V. keeps sneaking off behind the loose panel in the admin office. What is back there?? — S."']) });

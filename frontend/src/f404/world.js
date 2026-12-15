@@ -189,6 +189,20 @@ function buildCabin() {
   return autoWalls(g);
 }
 
+// ---------------------------------------------------------------- town house interiors
+// floor from (x0,y0) to (x1,y1); the door sits in the bottom wall at column doorX
+function buildInterior(w, h, x1, y1, doorX) {
+  let g = grid(w, h, ' ');
+  rect(g, 2, 3, x1, y1, '.');
+  g = autoWalls(g);
+  g[y1 + 1][doorX] = 'D';
+  return g;
+}
+// door column and the row of the wall it sits in, used by scenes.js for the exit
+export const INTERIORS = {
+  shop: { door: [6, 9] }, anna: { door: [5, 8] }, hall: { door: [8, 10] }, miller: { door: [6, 9] },
+};
+
 export const MAPS = {
   room: { name: 'A Small Room', chapter: 1, theme: 'room', music: 'room', amb: ['room'], grid: buildRoom(), dark: 0.32 },
   town: { name: 'The Town', chapter: 2, theme: 'town', music: 'town', amb: ['wind'], grid: buildTown(), dark: 0.12 },
@@ -196,6 +210,10 @@ export const MAPS = {
   forest: { name: 'Corrupted Forest', chapter: 3, theme: 'forest', music: 'forest', amb: ['wind', 'rain'], grid: buildForest(), dark: 0.5 },
   facility: { name: 'Server Facility', chapter: 4, theme: 'facility', music: 'facility', amb: ['hum'], grid: buildFacility(), dark: 0.42 },
   cabin: { name: 'Block 0', chapter: 6, theme: 'cabin', music: 'room', amb: ['room'], grid: buildCabin(), dark: 0.25 },
+  in_shop: { name: "Eli's Shop", chapter: 2, theme: 'room', music: 'room', amb: ['room'], grid: buildInterior(14, 11, 11, 8, 6), dark: 0.3 },
+  in_anna: { name: "Anna's House", chapter: 2, theme: 'room', music: 'room', amb: ['room'], grid: buildInterior(12, 10, 9, 7, 5), dark: 0.38 },
+  in_hall: { name: 'Town Hall', chapter: 2, theme: 'room', music: 'room', amb: ['room'], grid: buildInterior(18, 12, 15, 9, 8), dark: 0.3 },
+  in_miller: { name: 'The Miller House', chapter: 2, theme: 'room', music: 'room', amb: ['room'], grid: buildInterior(14, 11, 11, 8, 6), dark: 0.3 },
   final: { name: 'The Final Terminal', chapter: 7, theme: 'final', music: 'final', amb: ['void'], grid: buildFinal(), dark: 0.18 },
 };
 

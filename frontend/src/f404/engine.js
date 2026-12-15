@@ -5,15 +5,18 @@ import { MAPS, SOLID, tileAt, LOCKERS } from './world.js';
 import { audio } from './audio.js';
 import { bridge, toast } from './bridge.js';
 import { api } from './api.js';
+import { isTouch, isPortrait } from './input.js';
 import { applyPlayerChar, DEFAULT_CHAR } from './character.js';
 import { LOOKS, SPEAKERS, LORE, HIDDEN_LORE, ACH, ITEMS, CHAPTERS } from './story.js';
 
 const DIRV = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 const KEYDIR = { arrowup: 'up', w: 'up', arrowdown: 'down', s: 'down', arrowleft: 'left', a: 'left', arrowright: 'right', d: 'right' };
 const PLAYER_SPEED = 72;
+const RUN_MULT = 1.7; // speed while Shift / LT / RT / RUN is held
+export const TOUCH_VIEW = 0.6; // share of a portrait phone screen given to the game view
 const LOS_BLOCK = new Set(['T', 'k', 'X', 'S', '#', 'W', ' ', 'L', 'D']);
 
-export const DEFAULT_SETTINGS = { master: 0.8, music: 0.7, sfx: 0.8, text: 'normal', shake: true, reduceFlash: false };
+export const DEFAULT_SETTINGS = { master: 0.8, music: 0.7, sfx: 0.8, text: 'normal', shake: true, reduceFlash: false, marker: true };
 const newPersist = () => ({ ach: {}, endings: {}, lore: {}, seen: {}, settings: { ...DEFAULT_SETTINGS } });
 
 const THEME = {
@@ -66,7 +69,7 @@ class Engine {
     window.addEventListener('resize', () => this.resize());
     window.addEventListener('keydown', (e) => this.onKey(e, true));
     window.addEventListener('keyup', (e) => this.onKey(e, false));
-    window.addEventListener('blur', () => { this.order = []; });
+    window.addEventListener('blur', () => { this.order = []; this.running = false; });
     this.light = mk(16, 16);
     this.tmp = mk(16, 16);
     let last = performance.now();
@@ -79,15 +82,28 @@ class Engine {
     requestAnimationFrame(loop);
   }
 
+  // On a phone held upright during play, the game uses the top of the screen and the
+  // touch controls sit underneath it.
+  layoutKey() {
+    const split = this.mode === 'game' && isTouch() && isPortrait();
+    return `${window.innerWidth}x${window.innerHeight}:${split ? 1 : 0}`;
+  }
+
   resize() {
-    const s = Math.max(1, Math.round(window.innerHeight / 190));
+    this.layout = this.layoutKey();
+    const split = this.layout.endsWith(':1');
+    const vw = window.innerWidth;
+    const vh = split ? Math.round(window.innerHeight * TOUCH_VIEW) : window.innerHeight;
+    // about 190 game pixels tall, and never fewer than ~170 across (narrow phones)
+    const s = Math.max(1, Math.round(Math.min(vh / 190, vw / 170)));
     this.scale = s;
-    this.W = Math.ceil(window.innerWidth / s);
-    this.H = Math.ceil(window.innerHeight / s);
+    this.W = Math.ceil(vw / s);
+    this.H = Math.ceil(vh / s);
     this.canvas.width = this.W;
     this.canvas.height = this.H;
     this.canvas.style.width = this.W * s + 'px';
     this.canvas.style.height = this.H * s + 'px';
+    this.canvas.style.top = split ? vh / 2 + 'px' : '';
     this.ctx.imageSmoothingEnabled = false;
     this.weather = [];
   }
@@ -118,6 +134,7 @@ class Engine {
     const k = e.key.toLowerCase();
     const typing = document.activeElement && ['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName);
     if (typing) return;
+    if (k === 'shift') { this.running = down; return; }
     if (KEYDIR[k]) {
       const d = KEYDIR[k];
       this.order = this.order.filter((x) => x !== d);
@@ -132,7 +149,7 @@ class Engine {
       if (ui.skiphint) this.skipScene();
       return;
     }
-    if (k === 'e' && !ui.menu && !ui.dialogue && !ui.terminal && !ui.doc && !ui.ending) {
+    if (k === 'e' && !ui.menu && !ui.dialogue && !ui.terminal && !ui.doc && !ui.ending && !ui.tutorial) {
       if (performance.now() - this.lastClose < 250) return;
       this.interact();
     }
@@ -140,6 +157,7 @@ class Engine {
 
   // ================================================================ main loop
   frame(dt) {
+    if (this.layoutKey() !== this.layout) this.resize();
     const ui = bridge.get();
     const paused = this.mode !== 'game' || !!ui.menu || !!ui.ending;
     this.t += dt;
@@ -158,22 +176,23 @@ class Engine {
     }
     const p = this.player;
     const ui = bridge.get();
-    const locked = this.busy > 0 || ui.dialogue || ui.terminal || ui.doc;
+    const locked = this.busy > 0 || ui.dialogue || ui.terminal || ui.doc || ui.tutorial;
     // ---- player movement
     p.moving = false;
     if (!locked && this.order.length && p.visible) {
       const dir = this.order[this.order.length - 1];
       p.dir = dir;
       const [vx, vy] = DIRV[dir];
-      const sp = PLAYER_SPEED * dt;
+      const run = this.running ? RUN_MULT : 1;
+      const sp = PLAYER_SPEED * run * dt;
       const ox = p.x, oy = p.y;
       this.moveBox(p, vx * sp, vy * sp, 5, 6);
       p.moving = Math.abs(p.x - ox) + Math.abs(p.y - oy) > 0.01;
     }
     if (p.moving) {
-      p.animT += dt;
+      p.animT += dt * (this.running ? 1.5 : 1);
       p.frame = [1, 0, 2, 0][Math.floor(p.animT / 0.13) % 4];
-      p.stepT -= dt;
+      p.stepT -= dt * (this.running ? 1.5 : 1);
       if (p.stepT <= 0) { p.stepT = 0.3; audio.sfx('step', { surface: this.surface() }); }
     } else if (!p.scripted) { p.frame = 0; p.animT = 0; }
     const tile = this.tileAtPx(p.x, p.y - 2);
@@ -669,6 +688,11 @@ class Engine {
     this.pendingAutosave = true;
   }
 
+  // the how-to-play pages; resolves when the player finishes or skips them
+  tutorial() {
+    return new Promise((res) => bridge.set({ tutorial: { resolve: () => { bridge.set({ tutorial: null }); res(); } } }));
+  }
+
   // a skippable cinematic: TAB skips it once it has been seen before
   async scene(id, fn) {
     const seen = !!this.persist.seen[id];
@@ -942,8 +966,47 @@ class Engine {
     c.globalAlpha = 1;
     this.drawWeather(c, dt);
     this.drawLighting(c, th);
+    this.drawMarker(c);
     if (this.hooks.drawOver) this.hooks.drawOver(c, cx, cy);
     this.drawPost(c, W, H);
+  }
+
+  // objective arrow: bobs over the next goal, or sits at the screen edge pointing toward it
+  drawMarker(c) {
+    if (!this.settings.marker || this.mode !== 'game' || this.busy > 0 || !this.hooks.target) return;
+    const ui = bridge.get();
+    if (ui.dialogue || ui.terminal || ui.doc || ui.menu || ui.card || ui.ending) return;
+    const t = this.hooks.target();
+    if (!t) return;
+    let x = t.x, y = t.y;
+    if (t.map !== this.mapId) {
+      // inside a house or your room: point at the way out
+      const ex = this.ent('exit') || (this.mapId === 'room' ? this.ent('door') : null);
+      if (!ex) return;
+      x = ex.x; y = ex.y - 20;
+    }
+    const p = this.player;
+    if (Math.hypot(x - p.x, y + 14 - p.y) < 22) return;
+    const W = this.W, H = this.H, sx = x - this.cx, sy = y - this.cy;
+    const bob = Math.round(Math.sin(this.t * 4) * 2);
+    const pulse = 0.75 + 0.25 * Math.sin(this.t * 5);
+    c.save();
+    if (sx > 8 && sx < W - 8 && sy > 14 && sy < H - 6) {
+      c.translate(Math.round(sx), Math.round(sy) + bob);
+      c.rotate(Math.PI / 2);
+    } else {
+      const mx = W / 2, my = H / 2, a = Math.atan2(sy - my, sx - mx);
+      const k = Math.min((W / 2 - 12) / Math.max(1e-3, Math.abs(Math.cos(a))), (H / 2 - 12) / Math.max(1e-3, Math.abs(Math.sin(a))));
+      c.translate(Math.round(mx + Math.cos(a) * k), Math.round(my + Math.sin(a) * k));
+      c.rotate(a);
+      c.translate(bob, 0);
+    }
+    c.globalAlpha = pulse;
+    c.fillStyle = '#05060d';
+    c.beginPath(); c.moveTo(7, 0); c.lineTo(-5, -7); c.lineTo(-2, 0); c.lineTo(-5, 7); c.closePath(); c.fill();
+    c.fillStyle = '#ffe27a';
+    c.beginPath(); c.moveTo(5, 0); c.lineTo(-3, -5); c.lineTo(-1, 0); c.lineTo(-3, 5); c.closePath(); c.fill();
+    c.restore();
   }
 
   groundKey() { return this.mapId + '|' + (this.mapId === 'town' ? this.flags.stage || 0 : 0) + '|' + [...(this.openTiles || [])].join(';') + '|' + (this.groundExtra || ''); }

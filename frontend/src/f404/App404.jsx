@@ -6,6 +6,8 @@ import { bridge, useBridge, toast } from './bridge.js';
 import { api, SLOTS } from './api.js';
 import { portrait, nullPortrait, icon } from './art.js';
 import CharCreator from './CharCreator.jsx';
+import { TouchControls, PadKeyboard, useLayout, PhoneDiagram } from './Controls.jsx';
+import { startInput, tap, getLayout, setLayout, autoTouch, isTouch } from './input.js';
 import { LOOKS, ITEMS, LORE, HIDDEN_LORE, ACH, ENDINGS, CHAPTERS, CREDITS } from './story.js';
 
 const SPEED = { slow: 45, normal: 24, fast: 10, instant: 0 };
@@ -96,11 +98,11 @@ function useEsc(fn) {
   }, [fn]);
 }
 
-function Panel({ title, onClose, children, wide }) {
+function Panel({ title, onClose, children, wide, className = '' }) {
   useEsc(onClose);
   return (
     <div className="overlay">
-      <div className={'mbox' + (wide ? ' wide' : '')}>
+      <div className={'mbox' + (wide ? ' wide' : '') + (className ? ' ' + className : '')}>
         <h2 className="glitchtext" data-text={title}>{title}</h2>
         {children}
         <button className="mbtn close" onClick={() => { sfx('back'); onClose(); }}>{'< Back'} <small>ESC</small></button>
@@ -141,6 +143,13 @@ function Settings({ onClose }) {
         <div className="row"><label>Fullscreen</label><button className="tog" onClick={toggleFullscreen}>TOGGLE</button></div>
         {toggle('shake', 'Screen shake')}
         {toggle('reduceFlash', 'Reduce flashing effects')}
+        {toggle('marker', 'Objective arrow')}
+        <div className="row">
+          <label>Layout</label>
+          <div className="seg">
+            {[['pc', 'PC'], ['phone', 'Phone']].map(([k, l]) => <button key={k} className={(getLayout() || (autoTouch() ? 'phone' : 'pc')) === k ? 'on' : ''} onClick={() => { setLayout(k); setS({ ...G.settings }); sfx('move'); }}>{l}</button>)}
+          </div>
+        </div>
       </div>
     </Panel>
   );
@@ -148,12 +157,26 @@ function Settings({ onClose }) {
 
 function Controls({ onClose }) {
   const rows = [
-    ['WASD / Arrow keys', 'Move'], ['E', 'Interact / examine'], ['SPACE / ENTER / E', 'Continue dialogue'], ['Arrow keys + ENTER', 'Pick an answer'],
-    ['I', 'Inventory & journal'], ['ESC', 'Pause menu'], ['TAB', 'Skip a cutscene you have seen before'], ['Tall grass', 'Hides you from the Null. Stand still when it is close.'],
+    ['WASD / Arrow keys', 'Move'], ['SHIFT (hold)', 'Run'], ['E', 'Interact / examine'], ['SPACE / ENTER / E', 'Continue dialogue'], ['Arrow keys + ENTER', 'Pick an answer'],
+    ['Q', 'Inventory & journal'], ['ESC', 'Pause menu'], ['TAB', 'Skip a cutscene you have seen before'], ['Tall grass', 'Hides you from the Null. Stand still when it is close.'],
+  ];
+  const pad = [
+    ['D-pad / Left stick', 'Move, pick answers, move between buttons'], ['LT / RT (hold)', 'Run'], ['A', 'Interact / continue / select'], ['B', 'Back / close'],
+    ['X', 'Skip a cutscene you have seen before'], ['Y / SELECT', 'Inventory & journal'], ['START', 'Pause menu'], ['LB / RB', 'Switch tabs, turn your character'],
+  ];
+  const touch = [
+    ['D-pad', 'Move (slide your thumb to turn)'], ['A', 'Interact / continue (glows when something is usable)'], ['B', 'Hold to run · back / close in menus'],
+    ['X', 'Journal: what to do next'], ['Y', 'Bag: items & notes'], ['RUN', 'Keep running on / off'], ['HINT', 'Show your next goal'], ['MENU', 'Pause menu'],
+    ['Tap', 'Dialogue, answers and menu buttons can be tapped directly'],
   ];
   return (
     <Panel title="CONTROLS" onClose={onClose}>
+      <h3 className="ch">KEYBOARD</h3>
       <table className="ctable"><tbody>{rows.map(([a, b]) => <tr key={a}><td><kbd>{a}</kbd></td><td>{b}</td></tr>)}</tbody></table>
+      <h3 className="ch">CONTROLLER</h3>
+      <table className="ctable"><tbody>{pad.map(([a, b]) => <tr key={a}><td><kbd>{a}</kbd></td><td>{b}</td></tr>)}</tbody></table>
+      <h3 className="ch">TOUCH</h3>
+      <table className="ctable"><tbody>{touch.map(([a, b]) => <tr key={a}><td><kbd>{a}</kbd></td><td>{b}</td></tr>)}</tbody></table>
     </Panel>
   );
 }
@@ -277,14 +300,14 @@ function Saves({ mode, onClose, onLoaded }) {
 
 function Inventory({ onClose }) {
   const ui = useBridge();
-  const [tab, setTab] = useState('items');
+  const [tab, setTab] = useState(() => bridge.get().invTab || 'items');
   const inv = G.inv;
   const items = inv.filter((k) => ITEMS[k] && ITEMS[k].kind !== 'note');
   const notes = Object.keys(LORE).filter((k) => G.flags.lore?.[k]);
   const [sel, setSel] = useState(null);
   useEffect(() => {
     const onKey = (e) => {
-      if (e.key === 'i' || e.key === 'I') { e.preventDefault(); onClose(); }
+      if (e.key === 'q' || e.key === 'Q') { e.preventDefault(); onClose(); }
       if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
         const tabs = ['items', 'notes', 'quests', 'archive'];
         const i = tabs.indexOf(tab) + (e.key === 'ArrowRight' ? 1 : -1);
@@ -297,12 +320,13 @@ function Inventory({ onClose }) {
   const ob = ui.objective || {};
   const frags = ['fragment1', 'fragment2', 'fragment3'];
   return (
-    <Panel title="INVENTORY" onClose={onClose} wide>
+    <Panel title="INVENTORY" onClose={onClose} wide className="inv">
       <div className="tabs">
         {[['items', 'Items'], ['notes', 'Notes'], ['quests', 'Journal'], ['archive', 'Archive']].map(([k, l]) => (
           <button key={k} className={tab === k ? 'on' : ''} onClick={() => { setTab(k); setSel(null); sfx('move'); }}>{l}</button>
         ))}
       </div>
+      <div className="invbody">
       {tab === 'items' && (
         <>
           <div className="fragbar">
@@ -345,6 +369,7 @@ function Inventory({ onClose }) {
         </div>
       )}
       {tab === 'archive' && <ArchiveInline />}
+      </div>
     </Panel>
   );
 }
@@ -500,11 +525,11 @@ function Terminal({ t, menuOpen }) {
     return () => window.removeEventListener('keydown', onKey);
   }, [t, done, full, menuOpen]);
   return (
-    <div className="termwrap">
+    <div className="termwrap" onClick={() => { if (!t.input && !t.auto) { if (!done) setN(full.length); else t.resolve(); } }}>
       <div className={'terminal' + (t.red ? ' red' : '')}>
         <pre>{full.slice(0, n)}{!done && <span className="cursor">█</span>}</pre>
         {done && t.input && (
-          <form onSubmit={(e) => { e.preventDefault(); sfx('term'); t.resolve(val); }}>
+          <form onClick={(e) => e.stopPropagation()} onSubmit={(e) => { e.preventDefault(); sfx('term'); t.resolve(val); }}>
             <span>{t.prompt} </span>
             <input ref={inp} value={val} maxLength={20} spellCheck={false} autoComplete="off"
               onChange={(e) => { setVal(e.target.value); sfx('key'); }}
@@ -512,7 +537,7 @@ function Terminal({ t, menuOpen }) {
             <div className="hint">ENTER to submit · ESC to cancel</div>
           </form>
         )}
-        {done && !t.input && !t.auto && <div className="hint blink">[ press ENTER ]</div>}
+        {done && !t.input && !t.auto && <div className="hint blink">[ press <span className="k-kb">ENTER</span><span className="k-pad">A</span> ]</div>}
       </div>
     </div>
   );
@@ -532,7 +557,7 @@ function Doc({ doc, menuOpen }) {
       <div className={'doc ' + doc.style}>
         <h3>{doc.title}</h3>
         <pre>{doc.text}</pre>
-        <div className="hint">E / ENTER to close</div>
+        <div className="hint"><span className="k-kb">E / ENTER</span><span className="k-pad">A</span> to close</div>
       </div>
     </div>
   );
@@ -546,12 +571,12 @@ function Hud({ ui }) {
         <div className="hud-obj">
           <div className="chap">CHAPTER {ob.chapter} · {CHAPTERS[ob.chapter]}</div>
           <div className="main">{ob.main}</div>
-          {(ob.opt || []).slice(0, 2).map((o) => <div key={o} className="opt">{o}</div>)}
+          {(ob.opt || []).slice(0, 3).map((o) => <div key={o} className="opt">{o}</div>)}
         </div>
       )}
-      <div className="hud-keys"><kbd>I</kbd> Inventory <kbd>ESC</kbd> Menu</div>
+      <div className="hud-keys"><kbd>Q</kbd> Inventory <kbd>ESC</kbd> Menu</div>
       {ui.hidden && <div className="hud-hidden">HIDDEN</div>}
-      {ui.prompt && !ui.dialogue && <div className="prompt"><kbd>E</kbd> {ui.prompt}</div>}
+      {ui.prompt && !ui.dialogue && <div className="prompt"><kbd><span className="k-kb">E</span><span className="k-pad">A</span></kbd> {ui.prompt}</div>}
     </>
   );
 }
@@ -612,7 +637,6 @@ function Title({ onStart, onLoadData }) {
   const [view, setView] = useState(null);
   useEffect(() => { api.slots().then(setSlots); }, [panel]);
   const latest = slots.filter((s) => s.meta).sort((a, b) => b.meta.date - a.meta.date)[0];
-  const cont = async () => { const d = await api.load(latest.slot); if (d) onLoadData(d); };
   const close = useCallback(() => setPanel(null), []);
   if (view) return <EndingScreen ending={{ id: view, replay: true }} onDone={() => { setView(null); audio.music('menu'); }} />;
   if (panel === 'settings') return <Settings onClose={close} />;
@@ -634,9 +658,8 @@ function Title({ onStart, onLoadData }) {
     );
   }
   const items = [
-    ...(latest ? [{ label: 'Continue', note: `${latest.meta.name ? latest.meta.name + " · " : ""}Ch.${latest.meta.chapter} · ${fmtTime(latest.meta.playtime)}`, on: cont }] : []),
+    ...(latest ? [{ label: 'Continue', note: `${latest.meta.name ? latest.meta.name + " · " : ""}Ch.${latest.meta.chapter} · ${fmtTime(latest.meta.playtime)}`, on: () => setPanel('load') }] : []),
     { label: 'New Game', on: () => (latest ? setConfirmNew(true) : onStart()) },
-    { label: 'Load Game', on: () => setPanel('load'), disabled: !latest },
     { label: 'Settings', on: () => setPanel('settings') },
     { label: 'Memory Archive', on: () => setPanel('archive') },
     { label: 'Achievements', on: () => setPanel('ach') },
@@ -685,6 +708,7 @@ function PauseMenu({ onClose }) {
         <div className="pinfo">{G.map?.name} · {fmtTime(G.playtime)} played</div>
         <Menu onBack={onClose} items={[
           { label: 'Resume', on: onClose },
+          { label: 'How to Play', on: () => { onClose(); bridge.set({ tutorial: { resolve: () => bridge.set({ tutorial: null }) } }); } },
           { label: 'Inventory & Journal', on: () => setPanel('inv') },
           { label: 'Save Game', on: () => setPanel('save'), disabled: !G.canSave(), note: G.canSave() ? '' : 'not now' },
           { label: 'Load Game', on: () => setPanel('load') },
@@ -697,13 +721,125 @@ function PauseMenu({ onClose }) {
   );
 }
 
+// ============================================================ how to play (shown at the start, skippable)
+function howToPages() {
+  const pad = document.body.classList.contains('dev-pad');
+  if (!pad && isTouch()) return [
+    { title: 'WELCOME', rows: [
+      ['', 'You woke up somewhere you don\'t remember. These pages show you the buttons on your screen.'],
+      ['', 'Skip them any time. Read them again from MENU: How to Play.'],
+    ] },
+    { title: 'YOUR BUTTONS', diagram: true, rows: [] },
+    { title: 'MOVING', rows: [
+      ['D-PAD', 'Walk. Slide your thumb around it to turn without lifting.'],
+      ['B (hold)', 'Run while you hold it.'],
+      ['RUN', 'Or tap RUN at the top to keep running on. Tap again to walk.'],
+    ] },
+    { title: 'USING THINGS', rows: [
+      ['A', 'Talk, open doors, read and pick things up. Walk close until a name appears at the bottom.'],
+      ['A glows', 'There is something you can use right now.'],
+      ['A or tap', 'Continue a conversation. Tap an answer to choose it.'],
+      ['B', 'Close a note or a terminal. Menus have their own Back button.'],
+    ] },
+    { title: 'MENUS', rows: [
+      ['Y', 'Bag: your items and notes.'],
+      ['X', 'Journal: what to do next, and the story so far.'],
+      ['MENU', 'Pause: save, load and settings.'],
+      ['SKIP', 'Appears in cutscenes you have already seen.'],
+    ] },
+    { title: 'IF YOU GET LOST', rows: [
+      ['HINT', 'Tells you your next goal.'],
+      ['→', 'A yellow arrow points the way. Turn it off in Settings.'],
+      ['', 'Houses in town can be entered. Clues are everywhere.'],
+    ] },
+    { title: 'THE NULL', rows: [
+      ['', 'Later, something will hunt you. If it sees you, hold B and run.'],
+      ['', 'Tall grass hides you. Stand still in it while the Null is close.'],
+      ['', 'If it catches you, you go back to a moment ago. Nothing is lost.'],
+    ] },
+  ];
+  const K = (kb, gp) => (pad ? gp : kb);
+  return [
+    { title: 'WELCOME', rows: [
+      ['', 'You woke up somewhere you don\'t remember. These pages show you how to get around.'],
+      ['', 'Skip them any time. You can read them again from the pause menu: How to Play.'],
+    ] },
+    { title: 'MOVING', rows: [
+      [K('WASD / ARROWS', 'D-PAD / STICK'), 'Walk around.'],
+      [K('SHIFT (hold)', 'LT / RT (hold)'), 'Run.'],
+    ] },
+    { title: 'TALKING & LOOKING', rows: [
+      [K('E', 'A'), 'Use, open, read or talk. Walk up to something until its name appears at the bottom of the screen.'],
+      [K('E / SPACE / ENTER', 'A'), 'Continue a conversation.'],
+      [K('ARROWS + ENTER', 'D-PAD + A'), 'Pick an answer.'],
+    ] },
+    { title: 'MENUS', rows: [
+      [K('Q', 'Y'), 'Inventory: items, notes, and the Journal (what to do next).'],
+      [K('ESC', 'START'), 'Pause: save, load, settings.'],
+      [K('TAB', 'X'), 'Skip a cutscene you have already seen.'],
+    ] },
+    { title: 'IF YOU GET LOST', rows: [
+      ['→', 'A yellow arrow points to your next goal. You can turn it off in Settings.'],
+      ['', 'The box in the top-left always says what to do next.'],
+      ['', 'Houses in town can be entered. Look around: clues are everywhere.'],
+    ] },
+    { title: 'THE NULL', rows: [
+      ['', 'Later, something will hunt you. If it sees you, run.'],
+      ['', 'Tall grass hides you. Stand still in it while the Null is close.'],
+      ['', 'If it catches you, you go back to a moment ago. Nothing is lost.'],
+    ] },
+  ];
+}
+
+function HowToPlay({ t }) {
+  const [i, setI] = useState(0);
+  const pages = howToPages();
+  const last = i === pages.length - 1;
+  const next = useCallback(() => { sfx('select'); if (last) t.resolve(); else setI((n) => n + 1); }, [last, t]);
+  const prev = useCallback(() => { if (i > 0) { sfx('move'); setI((n) => n - 1); } }, [i]);
+  const skip = useCallback(() => { sfx('back'); t.resolve(); }, [t]);
+  useEffect(() => {
+    const onKey = (e) => {
+      const k = e.key;
+      if (e.repeat) return;
+      if (k === 'Enter' || k === ' ' || k === 'e' || k === 'E' || k === 'ArrowRight' || k === 'd') { e.preventDefault(); next(); }
+      else if (k === 'ArrowLeft' || k === 'a') { e.preventDefault(); prev(); }
+      else if (k === 'Escape' || k === 'Backspace') { e.preventDefault(); skip(); }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [next, prev, skip]);
+  const p = pages[i];
+  return (
+    <div className="overlay tut" data-keys>
+      <div className="mbox tutbox" data-keys>
+        <div className="tut-step">HOW TO PLAY · {i + 1}/{pages.length}</div>
+        <h2 className="glitchtext" data-text={p.title}>{p.title}</h2>
+        {p.diagram && <PhoneDiagram />}
+        <table className="ctable tut-rows"><tbody>
+          {p.rows.map(([k, d]) => <tr key={d}><td>{k && <kbd>{k}</kbd>}</td><td>{d}</td></tr>)}
+        </tbody></table>
+        <div className="tut-dots">{pages.map((_, n) => <span key={n} className={n === i ? 'on' : ''} />)}</div>
+        <div className="tut-btns">
+          <button className="mbtn" onClick={skip}>Skip tutorial</button>
+          <span className="tut-gap" />
+          {i > 0 && <button className="mbtn" onClick={prev}>{'< Back'}</button>}
+          <button className="mbtn tut-next" onClick={next}>{last ? 'Start playing' : 'Next >'}</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // ============================================================ app
 export default function App404() {
   const ui = useBridge();
   const canvas = useRef(null);
   const [ready, setReady] = useState(false);
+  const layout = useLayout();
 
   useEffect(() => {
+    startInput();
     G.attach(canvas.current);
     G.loadPersist().then(() => { G.titleMode(); setReady(true); });
   }, []);
@@ -711,7 +847,7 @@ export default function App404() {
   // global keys: pause, inventory
   useEffect(() => {
     const onKey = (e) => {
-      if (ui.screen !== 'game' || ui.ending) return;
+      if (ui.screen !== 'game' || ui.ending || ui.tutorial) return;
       const typing = document.activeElement && document.activeElement.tagName === 'INPUT';
       if (typing) return;
       if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') {
@@ -720,10 +856,10 @@ export default function App404() {
         sfx('select');
         audio.duck(0.4, 0.3);
         bridge.set({ menu: 'pause' });
-      } else if ((e.key === 'i' || e.key === 'I') && !ui.menu && !ui.dialogue && !ui.terminal && !ui.doc && !ui.card) {
+      } else if ((e.key === 'q' || e.key === 'Q') && !ui.menu && !ui.dialogue && !ui.terminal && !ui.doc && !ui.card) {
         e.preventDefault();
         sfx('select');
-        bridge.set({ menu: 'inventory' });
+        bridge.set({ menu: 'inventory', invTab: 'items' });
       }
     };
     window.addEventListener('keydown', onKey);
@@ -737,12 +873,19 @@ export default function App404() {
     audio.ambience(['wind']);
     bridge.set({ screen: 'title' });
   };
+  // start screen: pick PC or Phone layout first (remembered; changeable in Settings)
+  const [pick, setPick] = useState(() => getLayout() || (autoTouch() ? 'phone' : 'pc'));
+  const choose = (l) => { setLayout(l); begin(); };
   useEffect(() => {
     if (ui.screen !== 'boot' || !ready) return undefined;
-    const onKey = (e) => { e.preventDefault(); begin(); };
-    window.addEventListener('keydown', onKey, { once: true });
+    const onKey = (e) => {
+      const k = e.key;
+      if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'a', 'd', 'w', 's'].includes(k)) { e.preventDefault(); setPick((p) => (p === 'pc' ? 'phone' : 'pc')); sfx('move'); }
+      else if (k === 'Enter' || k === ' ' || k === 'e' || k === 'E') { e.preventDefault(); choose(pick); }
+    };
+    window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [ui.screen, ready]);
+  }, [ui.screen, ready, pick]);
 
   const closeMenu = useCallback(() => { audio.duck(1, 0.3); bridge.set({ menu: null }); }, []);
   const [creating, setCreating] = useState(false);
@@ -753,12 +896,25 @@ export default function App404() {
   const menuOpen = !!ui.menu;
 
   return (
-    <div className={'f404 ' + (ui.screen === 'game' ? 'ingame' : '')}>
+    <div className={'f404' + (ui.screen === 'game' ? ' ingame' : '') + (layout.touch ? ' touch' : '') + (layout.portrait ? ' portrait' : '')}>
       <canvas ref={canvas} className="game" />
       {ui.screen === 'boot' && (
-        <div className="boot" onClick={() => ready && begin()}>
+        <div className="boot">
           <div className="l404 glitchtext" data-text="404">404</div>
-          <div className="blink">{ready ? 'PRESS ANY KEY' : 'LOADING...'}</div>
+          {!ready ? <div className="blink">LOADING...</div> : (
+            <div className="layout-pick">
+              <div className="lp-q">How are you playing?</div>
+              <div className="lp-btns">
+                <button className={'lp-btn' + (pick === 'pc' ? ' sel' : '')} onMouseEnter={() => setPick('pc')} onClick={() => choose('pc')}>
+                  <b>PC</b><small>keyboard, mouse or controller</small>
+                </button>
+                <button className={'lp-btn' + (pick === 'phone' ? ' sel' : '')} onMouseEnter={() => setPick('phone')} onClick={() => choose('phone')}>
+                  <b>PHONE</b><small>touch buttons on screen</small>
+                </button>
+              </div>
+              <div className="lp-hint">You can change this later in Settings.</div>
+            </div>
+          )}
           <div className="warn">This game contains flashing lights, glitch effects and psychological horror themes.<br />Headphones recommended. Flashing can be reduced in Settings.</div>
         </div>
       )}
@@ -771,12 +927,15 @@ export default function App404() {
           {ui.terminal && <Terminal t={ui.terminal} menuOpen={menuOpen} />}
           {ui.doc && <Doc doc={ui.doc} menuOpen={menuOpen} />}
           {ui.card && <ChapterCard card={ui.card} />}
-          {ui.skiphint && <div className="skiphint"><kbd>TAB</kbd> skip scene</div>}
+          {ui.skiphint && <div className="skiphint" onClick={() => tap('Tab')}><kbd><span className="k-kb">TAB</span><span className="k-pad">X</span></kbd> skip scene</div>}
           {ui.menu === 'pause' && <PauseMenu onClose={closeMenu} />}
           {ui.menu === 'inventory' && <Inventory onClose={closeMenu} />}
         </>
       )}
+      {ui.tutorial && <HowToPlay t={ui.tutorial} />}
       {ui.ending && <EndingScreen ending={ui.ending} onDone={endDone} />}
+      {layout.touch && <TouchControls ui={ui} />}
+      <PadKeyboard />
       <Toasts toasts={ui.toasts} />
     </div>
   );

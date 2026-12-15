@@ -34,10 +34,11 @@ If the Python server isn't running, the game still works and saves to the browse
 | Key | Action |
 |---|---|
 | WASD / Arrow keys | Move |
+| Shift (hold) | Run |
 | E | Interact / examine |
 | SPACE / ENTER (or E) | Continue dialogue |
 | Arrow keys + ENTER, or 1–4 | Pick an answer |
-| I | Inventory, notes, quest journal, archive |
+| Q | Inventory, notes, quest journal, archive |
 | ESC | Pause menu (save, load, settings, quit) |
 | TAB | Skip a cutscene you have already seen |
 
