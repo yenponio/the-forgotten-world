@@ -225,7 +225,7 @@ export default function CharCreator({ onBack, onStart }) {
       <div className="cc-bottom">
         <button className="mbtn" onClick={randomize}>Randomize</button>
         <button className="mbtn" onClick={reset}>Reset Appearance</button>
-        <button className="mbtn" onClick={() => { sfx('back'); onBack(); }}>Back <small>ESC</small></button>
+        <button className="mbtn" onClick={() => { sfx('back'); onBack(); }}>Back <small className="k-kb">ESC</small></button>
         <button className="mbtn cc-confirm" onClick={confirm}>{confirmed ? 'Confirmed ✓' : 'Confirm Character'}</button>
         <button className="mbtn cc-start" disabled={!confirmed} onClick={start} title={confirmed ? '' : 'Confirm your character first'}>Start Game</button>
       </div>

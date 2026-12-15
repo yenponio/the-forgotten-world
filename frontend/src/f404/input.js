@@ -39,7 +39,7 @@ if (typeof window !== 'undefined') {
 // tutorial hint for whichever device the player is using
 export function controlsHint() {
   if (device === 'pad') return 'D-pad / stick to move  ·  A to interact';
-  if (device === 'touch') return 'D-pad to move  ·  A to interact';
+  if (device === 'touch' || isTouch()) return 'D-pad to move  ·  A to interact  ·  hold B to run';
   return 'WASD / Arrows to move  ·  E to interact';
 }
 

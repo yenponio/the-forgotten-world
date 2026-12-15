@@ -507,3 +507,15 @@ body.dev-pad .f404 button:focus, body.dev-pad .f404 input:focus { outline: 2px s
 .tut-rows td:first-child { width: 1%; min-width: 0; white-space: nowrap; }
 @media (max-width: 600px) { .ctable td:first-child { width: 9.5em; min-width: 0; } .ctable kbd { white-space: normal; } }
 .ctable + .ch { color: var(--gold); margin-top: 1.4em; }
+
+/* phone layout: always show button labels (A, X…) instead of keyboard keys */
+.f404.touch .k-kb { display: none; }
+.f404.touch .k-pad { display: inline; }
+/* phone, sideways: pop-up messages sit at the top middle, clear of the buttons */
+.f404.touch:not(.portrait) .toasts { top: 3.6em; bottom: auto; right: 50%; transform: translateX(50%); align-items: center; }
+.f404.touch:not(.portrait) .toast { max-width: min(26em, 60vw); text-align: center; }
+.f404.touch:not(.portrait) .prompt { bottom: 0.8em; }
+/* sideways phone: objective box on the left half, pop-ups on the right under the top buttons */
+.f404.touch:not(.portrait) .hud-obj { max-width: 46vw; }
+.f404.touch:not(.portrait) .toasts { top: 3.8em; right: 0.6em; transform: none; align-items: flex-end; }
+.f404.touch:not(.portrait) .toast { max-width: 44vw; text-align: left; }

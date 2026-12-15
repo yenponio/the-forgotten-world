@@ -105,7 +105,7 @@ function Panel({ title, onClose, children, wide, className = '' }) {
       <div className={'mbox' + (wide ? ' wide' : '') + (className ? ' ' + className : '')}>
         <h2 className="glitchtext" data-text={title}>{title}</h2>
         {children}
-        <button className="mbtn close" onClick={() => { sfx('back'); onClose(); }}>{'< Back'} <small>ESC</small></button>
+        <button className="mbtn close" onClick={() => { sfx('back'); onClose(); }}>{'< Back'} <small className="k-kb">ESC</small></button>
       </div>
     </div>
   );
@@ -534,7 +534,7 @@ function Terminal({ t, menuOpen }) {
             <input ref={inp} value={val} maxLength={20} spellCheck={false} autoComplete="off"
               onChange={(e) => { setVal(e.target.value); sfx('key'); }}
               onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); t.resolve(null); } }} />
-            <div className="hint">ENTER to submit · ESC to cancel</div>
+            <div className="hint"><span className="k-kb">ENTER to submit · ESC to cancel</span><span className="k-pad">Tap Enter / Go on the keyboard to submit · B to cancel</span></div>
           </form>
         )}
         {done && !t.input && !t.auto && <div className="hint blink">[ press <span className="k-kb">ENTER</span><span className="k-pad">A</span> ]</div>}
@@ -841,7 +841,9 @@ export default function App404() {
   useEffect(() => {
     startInput();
     G.attach(canvas.current);
-    G.loadPersist().then(() => { G.titleMode(); setReady(true); });
+    // only boot to the title once; if this component reloads mid-game, keep playing
+    if (G.mode === 'off') G.loadPersist().then(() => { G.titleMode(); setReady(true); });
+    else setReady(true);
   }, []);
 
   // global keys: pause, inventory

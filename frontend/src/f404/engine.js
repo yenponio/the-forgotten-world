@@ -63,9 +63,13 @@ class Engine {
   // ================================================================ setup
   attach(canvas) {
     if (this.canvas === canvas) return;
+    const first = !this.canvas;
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
     this.resize();
+    // re-attaching (the page's UI reloaded) only swaps the canvas: keep the running game,
+    // its listeners and its loop
+    if (!first) return;
     window.addEventListener('resize', () => this.resize());
     window.addEventListener('keydown', (e) => this.onKey(e, true));
     window.addEventListener('keyup', (e) => this.onKey(e, false));
