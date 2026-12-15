@@ -182,13 +182,21 @@ function buildFinal() {
   return g;
 }
 
+// ---------------------------------------------------------------- chapter 6: block 0 (the cabin memory)
+function buildCabin() {
+  let g = grid(14, 11, ' ');
+  rect(g, 2, 3, 11, 8, '.');
+  return autoWalls(g);
+}
+
 export const MAPS = {
   room: { name: 'A Small Room', chapter: 1, theme: 'room', music: 'room', amb: ['room'], grid: buildRoom(), dark: 0.32 },
   town: { name: 'The Town', chapter: 2, theme: 'town', music: 'town', amb: ['wind'], grid: buildTown(), dark: 0.12 },
   debug: { name: '???', chapter: 2, theme: 'debug', music: null, amb: ['static', 'hum'], grid: buildDebug(), dark: 0.2 },
   forest: { name: 'Corrupted Forest', chapter: 3, theme: 'forest', music: 'forest', amb: ['wind', 'rain'], grid: buildForest(), dark: 0.5 },
   facility: { name: 'Server Facility', chapter: 4, theme: 'facility', music: 'facility', amb: ['hum'], grid: buildFacility(), dark: 0.42 },
-  final: { name: 'The Final Terminal', chapter: 5, theme: 'final', music: 'final', amb: ['void'], grid: buildFinal(), dark: 0.18 },
+  cabin: { name: 'Block 0', chapter: 6, theme: 'cabin', music: 'room', amb: ['room'], grid: buildCabin(), dark: 0.25 },
+  final: { name: 'The Final Terminal', chapter: 7, theme: 'final', music: 'final', amb: ['void'], grid: buildFinal(), dark: 0.18 },
 };
 
 export function tileAt(map, tx, ty) {

@@ -218,3 +218,7 @@ canvas.icon { width: 36px; height: 36px; image-rendering: pixelated; }
   .split { grid-template-columns: 1fr; }
   .hud-keys { display: none; }
 }
+.gcard.got.eD { background: linear-gradient(160deg, #2a1d3e, #5a4a7a); }
+.gcard.got.eE { background: linear-gradient(160deg, #2a0a10, #1d2450); }
+.ending.eD .eline { color: #e6e4f5; }
+.ending.eE .eline { color: #e2324a; text-shadow: 0 0 12px rgba(226, 50, 74, 0.5); }

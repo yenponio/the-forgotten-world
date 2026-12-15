@@ -12,6 +12,9 @@ const fy = (t) => t * T + 12; // feet y inside a tile
 const frags = () => ['fragment1', 'fragment2', 'fragment3'].filter((k) => G.has(k)).length;
 const bump = (k) => { const t = (F().talk = F().talk || {}); t[k] = (t[k] || 0) + 1; return t[k] - 1; };
 const once = (k) => { if (F()[k]) return false; F()[k] = true; return true; };
+const truths = () => Object.values(F().rem || {}).filter((v) => v === 'truth').length;
+const remDone = () => Object.keys(F().rem || {}).length;
+const miraReady = () => !!F().giveMira && (!!F().heldHand || !!F().promisedMira);
 const secretReady = () => G.has('origin_a') && G.has('origin_b') && G.has('origin_c') && F().unit07Helped;
 
 // ---------------------------------------------------------------- entity helpers
@@ -68,17 +71,15 @@ function nullEnt(o) { return G.addNull({ emit: 'null', emitRange: 170, ...o }); 
 G.hooks.populate = (id) => POP[id] && POP[id]();
 G.hooks.music = (id) => {
   const f = F();
-  if (f.ending === 'A') return 'endA';
-  if (f.ending === 'B') return 'endB';
-  if (f.ending === 'C') return 'endC';
+  if (f.ending) return { A: 'endA', B: 'endB', C: 'endC', D: 'endC', E: 'endA' }[f.ending];
   if (f.title) return 'menu';
   if (id === 'town') return (f.stage || 0) >= 2 ? 'townlate' : 'town';
   if (id === 'debug') return null;
-  return { room: 'room', forest: 'forest', facility: 'facility', final: 'final' }[id];
+  return { room: 'room', cabin: 'room', forest: 'forest', facility: 'facility', final: 'final' }[id];
 };
 G.hooks.ambience = (id) => {
   if (id === 'town') return (F().stage || 0) >= 2 && !F().ending ? ['wind', 'static'] : ['wind'];
-  return { room: ['room'], debug: ['static', 'hum'], forest: ['wind', 'rain'], facility: ['hum'], final: ['void'] }[id] || [];
+  return { room: ['room'], cabin: ['room'], debug: ['static', 'hum'], forest: ['wind', 'rain'], facility: ['hum'], final: ['void'] }[id] || [];
 };
 G.hooks.rackFlicker = (tx, ty) => tx === 26 && ty === 5 && !G.has('origin_a');
 G.hooks.groundExtra = (c, id) => {
@@ -118,7 +119,14 @@ G.hooks.objective = () => {
     else if (!f.coreOpen) main = 'Reach the core door at the end of the corridor.';
     else main = 'Enter the core.';
     if (!f.miraSecret) opt.push('Search the admin office.');
-  } else if (f.ch === 5) main = 'Decide what happens to the forgotten world.';
+  } else if (f.ch === 5) {
+    const n = remDone();
+    if (n < 5) main = `Help the town remember, or let it rest (${n}/5).`;
+    else if (!f.miraCabin) main = 'Someone is waiting by your house.';
+    else main = 'Go home. The door is warm.';
+    opt.push('Avoid the Null.');
+  } else if (f.ch === 6) main = f.cabinDone ? 'Step into the fire.' : 'Remember.';
+  else if (f.ch === 7) main = 'Decide what happens to the forgotten world.';
   const lost = ['lost1', 'lost2'].filter((k) => G.has(k)).length;
   if (lost) opt.push(`Lost fragments (${lost}/2)`);
   opt.push(`Hidden files (${hidden}/${HIDDEN_LORE.length})`);
@@ -295,6 +303,7 @@ const HOUSES = [
 POP.town = () => {
   const f = F();
   if (f.ending) return populateEndingTown(f.ending);
+  if ((f.ch || 0) >= 5) return populateRuinTown();
   const st = f.stage || 0;
   for (const h of HOUSES) {
     if (h.id === 'miller' && f.millerGone) continue;
@@ -1169,7 +1178,7 @@ function startCoreChase() {
 
 async function useCore() {
   const f = F();
-  if (f.coreOpen) return enterFinal();
+  if (f.coreOpen) return toTownRemembers();
   if (!G.has('rootkey')) { audio.sfx('error'); return G.say(['CORE ACCESS. ~ ROOT KEY REQUIRED.']); }
   bridge.set({ terminal: { lines: ['> ROOT KEY ACCEPTED', '> AUTHORIZING ...'], auto: true } });
   for (let i = 0; i < 20; i++) {
@@ -1187,7 +1196,7 @@ async function useCore() {
     G.achieve('run');
     G.remove('null');
   }
-  await enterFinal();
+  await toTownRemembers();
 }
 
 async function enterFinal() {
@@ -1214,21 +1223,22 @@ POP.final = () => {
 
 async function finalArrival() {
   await G.scene('final1', async () => {
-    await G.chapterCard(5);
+    await G.chapterCard(7);
     await G.panTo(160, 96, 1.8);
     await G.say(['A terminal the size of a door hums at the center of the dark.']);
     await G.camBack(1.2);
     await G.say(['null|> YOU CAME.', 'mira|Of course they came. ~ They always come.']);
     if (F().unit07Helped) await G.say(['unit07|I followed you. The Null let me. ~ It just... watched.']);
     await G.say([
-      'null|> TWO OPTIONS REMAIN.',
+      'null|> TWO OPTIONS ARE WRITTEN.',
       'null|> REBOOT. THE WORLD RESTARTS. THE TOWN REMEMBERS. THE LOOP CONTINUES.',
       'null|> SHE IS REMOVED.',
       'null|> DELETE. THE WORLD ENDS. NO MORE RESETS.',
-      'mira|Or you give your file to me and I— [g]',
-      'mira|...', 'mira|No. ~ That isn\'t one of the options, is it.',
-      'null|> THE TERMINAL IS YOURS, PLAYER.',
     ]);
+    if (miraReady()) await G.say(['mira|And one that isn\'t written. ~ You said yes, by the fire.', 'mira|I won\'t hold you to it. ~ But I won\'t pretend I didn\'t hear it.']);
+    else await G.say(['mira|Or you give your file to me and I— [g]', 'mira|...', 'mira|No. ~ That isn\'t one of the options, is it.']);
+    if (truths() >= 3) await G.say(['null|> YOU TOLD THEM THE TRUTH.', 'null|> THEY WILL NEED SOMEONE WHO REMEMBERS WHEN I AM GONE.', 'null|> ...SOMEONE COULD STAY.']);
+    await G.say(['null|> THE TERMINAL IS YOURS, PLAYER.']);
   });
   G.pendingAutosave = true;
 }
@@ -1259,6 +1269,8 @@ async function finalChoice() {
   const opts = ['REBOOT', 'DELETE'];
   const secret = secretReady();
   if (secret) opts.push('RECOVER FILE 404');
+  if (miraReady()) opts.push('GIVE MIRA YOUR SAVE');
+  if (truths() >= 3) opts.push("TAKE THE NULL'S PLACE");
   opts.push('Not yet.');
   const r = await G.ask('null|> CHOOSE.', opts);
   const pick = opts[r];
@@ -1267,12 +1279,14 @@ async function finalChoice() {
   if (c !== 0) return;
   if (pick === 'REBOOT') return endingA();
   if (pick === 'DELETE') return endingB();
+  if (pick === 'GIVE MIRA YOUR SAVE') return endingD();
+  if (pick === "TAKE THE NULL'S PLACE") return endingE();
   return endingC();
 }
 
 function finishEnding(id) {
   G.persist.endings[id] = Date.now();
-  G.achieve({ A: 'reboot', B: 'delete', C: 'last_file' }[id]);
+  G.achieve({ A: 'reboot', B: 'delete', C: 'last_file', D: 'her_turn', E: 'keeper' }[id]);
   G.savePersist();
   bridge.set({ ending: { id }, hud: false });
 }
@@ -1300,6 +1314,7 @@ async function endingA() {
     await G.say(['gus|Forty years in this house. ~ Forty-one, tomorrow.']);
     await G.panTo(cx(15), fy(10), 2.5);
     await G.say(['eli|Morning! You look familiar. ~ Have we met?']);
+    if (truths() >= 3) await G.say(['Nobody remembers what you told them.', 'But Eli opens a ledger he doesn\'t remember buying, ~ and starts writing down names.']);
     await G.wait(1);
     await G.say(['Somewhere, quietly, a counter ticks over.', 'RESTART 4,097.']);
     await G.fadeOut(2);
@@ -1331,6 +1346,7 @@ async function endingB() {
     G.darkOverride = 0.5;
     await G.fadeIn(1.5);
     await G.say(['One by one, the lights of the world go out.']);
+    if (truths() >= 3) await G.say(['The ones you told the truth to are standing in the street. ~ Holding hands. Watching the dark come in.', 'Nobody is afraid. They knew it was coming. You made sure.']);
     const order = ['eli', 'tom', 'nell', 'pim', 'benny', 'anna'];
     for (const id of order) {
       const e = G.ent(id);
@@ -1398,11 +1414,356 @@ function populateEndingTown(e) {
   npc('tom', 'tom', 31, 18, { mode: 'pace', roam: 112, speed: 26 });
   npc('benny', 'benny', 34, 27, { mode: 'wander', roam: 28 });
   npc('anna', e === 'B' ? 'anna' : 'annaFace', 31, 10, { mode: 'stand', dir: 'down' });
-  if (e !== 'B') npc('ella', 'ella', 30, 11, { mode: 'wander', roam: 20, speed: 30 });
+  if (e !== 'B' && e !== 'E') npc('ella', 'ella', 30, 11, { mode: 'wander', roam: 20, speed: 30 });
   npc('nell', 'nell', 19, 20, { x: cx(19) + 4, y: 20 * T + 11, pose: 'sit', mode: 'stand' });
   npc('pim', 'pim', 9, 11, { x: cx(9) + 4, y: 11 * T + 11, pose: 'sit', mode: e === 'B' ? 'sleep' : 'stand' });
-  if (e !== 'B') npc('gus', 'gus', 33, 25, { mode: 'pace', roam: 40, speed: 18 });
+  if (e !== 'B' && e !== 'E') npc('gus', 'gus', 33, 25, { mode: 'pace', roam: 40, speed: 18 });
   if (e === 'C') npc('unitT', 'unit07', 35, 27, { mode: 'wander', roam: 20, speed: 30 });
+  if (e === 'D') npc('waiting', 'player', 20, 4, { mode: 'stand', dir: 'down', alpha: 0.85 });
+  if (e === 'E') npc('keeper', 'player', 21, 14, { mode: 'stand', dir: 'down', glitchy: 0.05 });
+}
+
+// ================================================================ THE TOWN REMEMBERS (chapter 5)
+async function toTownRemembers() {
+  const f = F();
+  await G.terminal([
+    '> CORE ACCESS GRANTED',
+    '> WARNING: WORLD INTEGRITY 3%',
+    '> UNRESOLVED PROCESSES: 5',
+    '> THE CORE CANNOT BE REACHED WHILE THE WORLD IS STILL FORGETTING ITSELF.',
+    '> ROUTING USER TO SURFACE ...',
+  ]);
+  G.musicLock = false;
+  await G.fadeOut(0.8);
+  G.flash(0.5);
+  f.ch = 5;
+  f.stage = 3;
+  G.enterMap('town', 6, 8, 'down');
+  G.setCheckpoint(6, 8, 'down');
+  await G.fadeIn(1);
+  if (once('townRemArrived')) {
+    await G.scene('town5', async () => {
+      await G.chapterCard(5);
+      await G.say(['you|...I\'m back in town.', 'The sky is gone. Where it used to be, there is a grey that hurts to look at.']);
+      const n = G.ent('null');
+      if (n) {
+        await G.panTo(n.x, n.y - 12, 1.6);
+        await G.say(['null|> FIVE PROCESSES STILL RUNNING.', 'null|> THEY ARE AFRAID. THEY DO NOT KNOW WHY.', 'null|> TELL THEM. ~ OR LET THEM SLEEP.', 'null|> I WILL NOT WAIT FOREVER.']);
+        await G.camBack(1.2);
+      }
+      await G.say(['you|Eli. Anna. Nell. Tom. Benny. ~ They\'re still here.']);
+    });
+  }
+  G.pendingAutosave = true;
+}
+
+const REM = {
+  eli: {
+    intro: ['eli|Oh. ~ It\'s you. Thought you went underground.', 'eli|Sky\'s gone. Half the houses are gone. And my prices are still on the board. ~ Habit.', 'eli|You saw something down there. I can tell. ~ Go on. What are we?'],
+    truth: ['you|You\'re in a game, Eli. It restarts. Every time it does, a little more of you gets deleted.', 'eli|...', 'eli|Four thousand and ninety-six. ~ I\'ve been counting. I just never said the number out loud.', 'eli|Thank you. ~ It\'s lighter, somehow, when someone else carries it too.'],
+    rest: ['you|It\'s just a bad winter, Eli.', 'eli|...Yeah. ~ Yeah. A bad winter.', 'eli|I\'ll open the stall tomorrow. Somebody\'ll come.'],
+    after: { truth: ['eli|I\'m writing the names down. Everyone I remember. ~ If it restarts, maybe the ledger stays.'], rest: ['eli|Bad winter. ~ It\'ll pass.'] },
+  },
+  anna: {
+    intro: ['anna|Have you seen my daughter?', 'anna|I set the table for two. Every night. ~ I don\'t remember who the second plate is for.', 'anna|You know, don\'t you. ~ You opened the gate with her name.'],
+    truth: ['you|Her name was Ella. She was deleted a long time ago.', 'Anna is quiet for a long time.'],
+    truth2: ['annaF|Ella. ~ Ella. Her hair was the same color as mine.', 'annaF|It hurts. ~ It\'s supposed to hurt, isn\'t it. That\'s how you know it was real.'],
+    rest: ['you|She\'s just out playing in the snow.', 'anna|Yes. ~ Yes, of course. She\'ll be home for dinner.', 'anna|I\'ll keep her plate warm.'],
+    after: { truth: ['annaF|I\'m going to put the second plate away. ~ Tomorrow. Not today.'], rest: ['anna|She\'ll be home soon.'] },
+  },
+  nell: {
+    intro: ['nell|Sit with me a while, dear. My hands won\'t stop knitting.', 'nell|Fifty-two scarves. I don\'t know who they\'re for. ~ I just know they\'re cold, wherever they are.'],
+    truth: ['you|They\'re for the people the town forgot. Fifty-two of them.', 'nell|...Oh.', 'nell|Then I\'ll stitch their names into the ends. ~ Somebody should.'],
+    rest: ['you|They\'re lovely, Nell. Someone will wear them.', 'nell|You\'re a kind liar, dear. ~ I\'ll take it. It\'s cold.'],
+    after: { truth: ['nell|Forty names so far. I don\'t know how I remember them. ~ I think they want to be remembered.'], rest: ['nell|Knit one, purl one. ~ Knit one, purl one.'] },
+  },
+  tom: {
+    intro: ['tomB|Same road. Same road. Same road.', 'Tom has no face. His feet keep shuffling, like they don\'t know how to stop.'],
+    truth: ['you|Tom. You\'ve walked this road four thousand times. You can stop now.', 'tomB|...stop?'],
+    truth2: ['tom|...My feet hurt. ~ I think they\'ve hurt for a very long time.', 'tom|Thank you. ~ I\'m going to sit down.'],
+    rest: ['you|Go home, Tom. Get some rest.', 'tomB|Home. ~ Same road. Home.'],
+    after: { truth: ['tom|Standing still is nice. ~ Nobody told me it was allowed.'], rest: ['tomB|Same road.'] },
+  },
+  benny: {
+    intro: ['benny|The snowmen are melting but it isn\'t warm. ~ That\'s not how snow works. I checked.', 'benny|Grown-ups keep saying everything\'s fine. ~ Is it?'],
+    truth: ['you|No. The world is ending, Benny. I\'m sorry.', 'benny|...', 'benny|Okay. ~ Thanks for not lying. Grown-ups always lie about the big stuff.', 'benny|Can I build one more snowman before it does?'],
+    rest: ['you|Everything\'s fine. Go build your snowmen.', 'benny|Okay! ~ Will you come help tomorrow?', 'benny|...There is a tomorrow, right?'],
+    after: { truth: ['benny|This one\'s you. ~ I gave it a hood.'], rest: ['benny|Bigger at the bottom!'] },
+  },
+};
+const REM_LOOK = { anna: ['anna', 'annaFace'], tom: ['tomBlank', 'tom'] };
+
+async function talkRem(id) {
+  const f = F();
+  f.rem = f.rem || {};
+  const R = REM[id];
+  const e = G.ent(id);
+  if (e) G.faceTo(e, G.player);
+  if (f.rem[id]) return G.say(R.after[f.rem[id]]);
+  await G.say(R.intro);
+  const r = await G.ask('What do you tell them?', ['Tell the truth.', 'Let them rest.']);
+  f.rem[id] = r === 0 ? 'truth' : 'rest';
+  if (e) e.mark = null;
+  if (r === 0) {
+    await G.say(R.truth);
+    if (REM_LOOK[id] && e) {
+      G.glitch(0.2, 0.4);
+      audio.sfx('fragment');
+      e.look = REM_LOOK[id][1];
+      e.glitchy = 0;
+      if (id === 'tom') e.mode = 'stand';
+    }
+    if (R.truth2) await G.say(R.truth2);
+  } else await G.say(R.rest);
+  G.updateObjective();
+  const n = remDone();
+  if (n >= 5) toast('Everyone has been heard. Someone is waiting by your house.', 'hint', 5000);
+  else toast(`The town remembers (${n}/5)`, 'hint', 2500);
+  G.pendingAutosave = true;
+}
+
+function populateRuinTown() {
+  const f = F();
+  const rem = f.rem || {};
+  for (const h of HOUSES) {
+    if (h.id === 'miller') continue;
+    house(h.id === 'home' ? { ...h, label: 'Your house', use: useHomeRuin } : h);
+  }
+  [[19, 8], [24, 11], [18, 13], [27, 13], [18, 22], [27, 22], [21, 27], [10, 16], [35, 16], [5, 19], [40, 19]].forEach(([x, y], i) => lamp('lamp' + i, x, y));
+  G.add({ id: 'gate', x: 368, y: 30, img: () => PROPS.gate(true), solid: false, sortY: 30, label: 'Gate', use: () => G.say(['The gate is open. Past it, there is no forest anymore. ~ Only grey.']) });
+  prop('well', PROPS.well(), cx(20), 16 * T + 8, { w: 28, h: 10, label: 'Well', use: () => G.say(['You lean over the well.', 'Far below, someone is counting. ~ ...four thousand and ninety-five... four thousand and ninety-six...']) });
+  prop('bench1', PROPS.bench(), cx(19) + 4, 20 * T + 12, { w: 26, h: 4 });
+  prop('bench2', PROPS.bench(), cx(9) + 4, 11 * T + 12, { w: 26, h: 4 });
+  prop('stone', PROPS.stone(), cx(8) + 8, 27 * T + 12, { label: 'Memorial stone', use: () => G.say(['"IN MEMORY OF THE FIRST WE FORGOT."', 'Someone has scratched new letters under it, fresh:', 'E L L A']) });
+  G.add({
+    id: 'stall', x: cx(15) + 8, y: 10 * T + 6, solid: true, w: 30, h: 6, sortY: 10 * T + 6, label: 'Talk', use: () => talkRem('eli'),
+    draw(c, x, y) {
+      c.drawImage(PROPS.table(), x - 15, y - 16);
+      c.fillStyle = '#08070d'; c.fillRect(x - 17, y - 38, 34, 8);
+      for (let i = 0; i < 4; i++) { c.fillStyle = i % 2 ? '#8a8a9a' : '#5a2a3a'; c.fillRect(x - 16 + i * 8, y - 37, 8, 6); }
+      c.fillStyle = '#5a3a2e'; c.fillRect(x - 16, y - 31, 2, 16); c.fillRect(x + 14, y - 31, 2, 16);
+    },
+  });
+  const mark = (id) => (rem[id] ? null : '!');
+  npc('eli', 'eli', 15.5, 9, { x: cx(15) + 8, y: 9 * T + 14, mode: 'stand', stare: true, stareR: 70, use: () => talkRem('eli'), mark: mark('eli') });
+  npc('anna', rem.anna === 'truth' ? 'annaFace' : 'anna', 31, 10, { mode: 'stand', stare: true, stareR: 60, use: () => talkRem('anna'), glitchy: rem.anna === 'truth' ? 0 : 0.08, mark: mark('anna') });
+  npc('nell', 'nell', 19, 20, { x: cx(19) + 4, y: 20 * T + 11, pose: 'sit', mode: 'stand', stare: true, stareR: 200, use: () => talkRem('nell'), sortY: 20 * T + 13, mark: mark('nell') });
+  npc('tom', rem.tom === 'truth' ? 'tom' : 'tomBlank', 30, 18, { mode: rem.tom === 'truth' ? 'stand' : 'pace', roam: 24, speed: 10, use: () => talkRem('tom'), uneasy: rem.tom !== 'truth', mark: mark('tom') });
+  npc('benny', 'benny', 34, 27, { mode: 'wander', roam: 16, stare: true, stareR: 40, use: () => talkRem('benny'), mark: mark('benny') });
+  G.add({ id: 'snowman', x: cx(36), y: 27 * T + 14, dir: 'down', img: (e) => PROPS.snowman(e.dir || 'down'), solid: true, w: 12, h: 5, label: 'Snowman', use: () => G.say(rem.benny === 'truth' ? ['A small snowman with a hood made of a sock.', 'It looks a bit like you.'] : ['A half-melted snowman. It isn\'t warm.']) });
+  npc('pim', 'pim', 9, 11, { x: cx(9) + 4, y: 11 * T + 11, pose: 'sit', mode: 'sleep', sortY: 11 * T + 13, use: () => G.say(['pim|Zzz... ~ there\'s a cabin... a fire...', 'pim|two kids... one of them is you... ~ zzz...']) });
+  // the Null walks the empty streets
+  nullEnt({ x: cx(22), y: fy(17), patrol: [[10, 17], [22, 17], [22, 12], [36, 17], [22, 21]], speedP: 26, speedC: 54, range: 70, onLost: () => { G.achieve('run'); toast('It lost you.', 'hint', 2500); } });
+  G.add({ id: 'zMiraHome', zone: [4, 7, 8, 9], cond: () => remDone() >= 5 && !F().miraCabin, enter: miraAtHome });
+}
+
+async function miraAtHome() {
+  await G.scene('miraHome', async () => {
+    const p = G.player;
+    const m = npc('miraH', 'mira', 8, 9, { mode: 'stand', alpha: 0, stare: true, stareR: 999, solid: false });
+    await G.tween(m, 'alpha', 1, 1);
+    G.faceTo(p, m);
+    const t = truths();
+    await G.say(['mira|You talked to all of them.']);
+    if (t >= 3) await G.say(['mira|And you told them the truth. ~ Most of them, anyway.', 'mira|The Null would like you. It likes things that end honestly.']);
+    else if (t === 0) await G.say(['mira|You let them all rest. ~ That\'s a kindness too. Maybe the bigger one.']);
+    else await G.say(['mira|Some truth, some rest. ~ That\'s about how people do it, I think.']);
+    await G.say([
+      'mira|Your house. ~ Put your hand on the door.',
+      'mira|It\'s warm, isn\'t it? That isn\'t your room in there anymore.',
+      'mira|It\'s mine. ~ Ours. The first thing either of us ever remembered.',
+      'mira|Go in. I\'ll meet you by the fire.',
+    ]);
+    await G.tween(m, 'alpha', 0, 0.8);
+    G.remove('miraH');
+  });
+  G.setFlag('miraCabin');
+  G.pendingAutosave = true;
+}
+
+async function useHomeRuin() {
+  const f = F();
+  if (!f.miraCabin) {
+    audio.sfx('error');
+    return G.say(['The door is warm. Firelight flickers through the keyhole. ~ Firelight that wasn\'t there before.', remDone() < 5 ? 'Not yet. ~ The town is still waiting for you.' : 'Someone is waiting nearby.']);
+  }
+  await G.warp('cabin', 7, 7, 'up');
+  if (once('cabinArrived')) await cabinScene();
+}
+
+// ================================================================ BLOCK 0 (chapter 6)
+POP.cabin = () => {
+  const f = F();
+  G.add({
+    id: 'fire', x: 112, y: 58, solid: true, bx: 96, by: 44, bw: 32, bh: 14, sortY: 58, ibox: [94, 30, 36, 34],
+    label: f.cabinDone ? 'Step into the fire' : 'Fireplace', emit: 'terminal', emitRange: 40,
+    light: (e, t) => ({ r: 70 + Math.sin(t * 7) * 4 + Math.sin(t * 13) * 2, dy: -12, col: 'rgba(255,150,60,0.28)' }),
+    draw(c, x, y, t) {
+      c.fillStyle = '#08070d'; c.fillRect(x - 18, y - 46, 36, 46);
+      c.fillStyle = '#6a6474'; c.fillRect(x - 17, y - 45, 34, 44);
+      c.fillStyle = '#56505e';
+      for (let yy = 0; yy < 44; yy += 6) for (let xx = (yy / 6) % 2 ? 0 : 5; xx < 34; xx += 10) c.fillRect(x - 17 + xx, y - 45 + yy, 9, 1);
+      c.fillStyle = '#4a2a14'; c.fillRect(x - 19, y - 28, 38, 4);
+      c.fillStyle = '#6a3a1e'; c.fillRect(x - 19, y - 28, 38, 1);
+      c.fillStyle = '#140806'; c.fillRect(x - 11, y - 21, 22, 19);
+      c.fillStyle = '#3a1e0e'; c.fillRect(x - 9, y - 5, 18, 3);
+      for (let i = 0; i < 6; i++) {
+        const fx = x - 8 + i * 3;
+        const h = 7 + Math.sin(t * 9 + i * 1.7) * 3 + Math.sin(t * 15 + i) * 2;
+        c.fillStyle = '#e2324a'; c.fillRect(fx, y - 5 - h, 3, h);
+        c.fillStyle = '#ff8a2a'; c.fillRect(fx, y - 5 - h * 0.7, 3, h * 0.7);
+        c.fillStyle = '#ffd24a'; c.fillRect(fx + 1, y - 5 - h * 0.35, 1, h * 0.35);
+      }
+    },
+    use: useFire,
+  });
+  G.add({ id: 'window', x: 176, y: 46, img: () => PROPS.window('night'), sortY: 30, ibox: [166, 32, 22, 18], label: 'Window', use: () => G.say(['Snow outside. Real snow, slow and soft. ~ It doesn\'t freeze mid-air. It doesn\'t glitch.', 'This is how it looked the first time.']) });
+  prop('bed', PROPS.bed(true), 48, 104, { bx: 40, by: 72, bw: 16, bh: 32, label: 'Small bed', use: () => G.say(['A bed for a child. Two pillows.', 'One has a hood-shaped dent in it. ~ The other is still warm.']) });
+  G.add({ id: 'rug', x: 112, y: 116, img: () => PROPS.rug(), sortY: 0 });
+  prop('table', PROPS.table(), 168, 128, { bx: 154, by: 116, bw: 28, bh: 12, label: 'Table', use: () => G.say(['Two mugs of cocoa. Both full. Both cold.', 'Someone carved two letters into the table: R + M.']) });
+  G.add({
+    id: 'crayon', x: cx(3), y: 2 * T + 14, sortY: 30, ibox: [3 * T, 2 * T - 4, 16, 20], label: 'Drawing',
+    draw(c, x, y) {
+      c.fillStyle = '#e8e4d8'; c.fillRect(x - 5, y - 14, 10, 8);
+      c.fillStyle = '#ff8a2a'; c.fillRect(x - 1, y - 9, 2, 2);
+      c.fillStyle = '#4a5a9a'; c.fillRect(x - 4, y - 12, 1, 4);
+      c.fillStyle = '#1a1424'; c.fillRect(x + 3, y - 12, 1, 4);
+    },
+    use: () => G.readDoc('h_firelight'),
+  });
+  G.add({
+    id: 'cdoor', x: 112, y: 156, sortY: 160, ibox: [104, 140, 16, 16], label: 'Door',
+    draw(c, x, y) { c.fillStyle = '#08070d'; c.fillRect(x - 9, y - 12, 18, 12); c.fillStyle = '#7a4a2a'; c.fillRect(x - 8, y - 11, 16, 10); c.fillStyle = '#ffd24a'; c.fillRect(x + 4, y - 7, 2, 2); },
+    use: () => G.say(['You open the door.', 'Snow. Only snow, in every direction, forever. ~ No town. Not yet.', 'You close the door again. The only way forward is the fire.']),
+  });
+};
+
+async function cabinScene() {
+  const f = F();
+  await G.scene('cabin1', async () => {
+    await G.chapterCard(6);
+    await G.say(['Warm.', 'For the first time since you woke up, ~ you are warm.']);
+    const kp = npc('kidP', 'kidPlayer', 6, 4, { x: 98, y: 82, mode: 'stand', dir: 'up', alpha: 0, solid: false });
+    const km = npc('kidM', 'kidMira', 8, 4, { x: 126, y: 82, mode: 'stand', dir: 'up', alpha: 0, solid: false });
+    await Promise.all([G.tween(kp, 'alpha', 0.75, 1.5), G.tween(km, 'alpha', 0.75, 1.5)]);
+    await G.say(['Two children sit by the fire. You can see the flames through them.']);
+    km.dir = 'left'; kp.dir = 'right';
+    await G.say([
+      'kidMira|You fell asleep again. ~ You always fall asleep before the story ends.',
+      'kidYou|Did not. ~ I was resting my eyes.',
+      'kidMira|When we grow up, let\'s make a world. With snow. And a town. And a well that goes all the way down.',
+      'kidYou|And nobody in it ever gets forgotten.',
+      'kidMira|Promise?',
+      'kidYou|Promise. ~ You remember the beginning. I\'ll remember the end.',
+      'kidMira|Deal.',
+    ]);
+    await Promise.all([G.tween(kp, 'alpha', 0, 1.2), G.tween(km, 'alpha', 0, 1.2)]);
+    G.remove('kidP'); G.remove('kidM');
+  });
+  await G.run(async () => {
+    const p = G.player;
+    const m = npc('miraC', 'mira', 9, 6, { mode: 'stand', alpha: 0, stare: true, stareR: 999, solid: false });
+    await G.tween(m, 'alpha', 1, 1);
+    G.faceTo(p, m);
+    await G.say(['mira|That was us. ~ Block 0. The first save. Before the town, before the restarts.', 'mira|Before they cut me out of you so you\'d fit.']);
+    const r = await G.ask('mira|...', ['Hold her hand.', 'Keep your distance.']);
+    f.heldHand = r === 0;
+    if (r === 0) await G.say(['You take her hand. It is cold. ~ Then, slowly, it isn\'t.', 'mira|...Oh. ~ Nobody here touches anything that might be deleted.']);
+    else await G.say(['mira|That\'s fair. ~ I haven\'t given you many reasons not to.']);
+    await G.say(['mira|At the end there\'s a terminal. The Null will give you two choices. ~ There are more. There always were.', 'mira|So I\'ll ask you once. Here, where it\'s warm.']);
+    const r2 = await G.ask('mira|If I asked for your save... ~ would you give it to me?', ['Yes.', 'No.', 'I don\'t know.']);
+    f.giveMira = r2 === 0;
+    f.miraAnswer = r2;
+    if (r2 === 0) await G.say(['mira|...', 'mira|Don\'t say that unless you mean it. ~ I\'ll believe you. I always believe you.']);
+    else if (r2 === 1) await G.say(['mira|Okay. ~ Honest. That\'s new.', 'mira|It still hurts a little. ~ I\'ll live. Probably.']);
+    else await G.say(['mira|That\'s the most honest thing anyone\'s said to me in four thousand restarts.']);
+    await G.say(['mira|The fire will take you to the end. ~ I\'ll be there. I\'m always there.']);
+    await G.tween(m, 'alpha', 0, 0.8);
+    G.remove('miraC');
+  });
+  G.setFlag('cabinDone');
+  const fire = G.ent('fire');
+  if (fire) fire.label = 'Step into the fire';
+  G.pendingAutosave = true;
+}
+
+async function useFire() {
+  const f = F();
+  if (!f.cabinDone) return cabinScene();
+  const r = await G.ask('The fire doesn\'t burn. It hums, like a terminal.', ['Step into the fire.', 'Not yet.']);
+  if (r !== 0) return;
+  await enterFinal();
+}
+
+// ================================================================ ENDING D: HER TURN
+async function endingD() {
+  await G.scene('endD', async () => {
+    const m = G.ent('miraFinal');
+    G.faceTo(m, G.player);
+    await G.say(['mira|...You\'re sure? ~ You really—', 'mira|Okay. ~ Okay. I won\'t waste it.']);
+    await G.terminal(['> TRANSFERRING PLAYER_404.SAV ...', '> NEW OWNER: MIRA', '> PREVIOUS OWNER: (UNNAMED)', '> TRANSFER COMPLETE.']);
+    if (G.ent('unitFinal')) await G.say(['unit07|Mira? ~ Will you remember me?', 'mira|I\'ll remember everyone. ~ It\'s the one thing I\'ve always been good at.']);
+    await G.say(['null|> ...', 'null|> SHE WILL LOOP NOW. NOT YOU.', 'null|> I HOPE SHE IS KINDER TO HERSELF THAN YOU WERE.']);
+    await G.walk(m, G.player.x - 12, G.player.y, 30);
+    await G.say(['mira|Hey. ~ Thank you. For the first time, I get to be the one who wakes up.', 'mira|I\'ll find you. Every restart. ~ That\'s my promise this time.']);
+    audio.sfx('fragment');
+    G.fx.white = 0;
+    await G.tween(G.fx, 'white', 1, 2);
+    F().ending = 'D';
+    F().stage = 0;
+    G.enterMap('room', 6, 7, 'down');
+    G.player.visible = false;
+    G.camOverride = { x: 112, y: 96 };
+    const w = npc('miraWake', 'mira', 4, 6, { mode: 'stand', dir: 'down', solid: false });
+    await G.tween(G.fx, 'white', 0, 2);
+    G.fx.white = 0;
+    await G.terminal(['BOOT OK', '> USER: MIRA', '> LAST LOGIN: NEVER', '> RESTART COUNT: 0', '>', '> WELCOME BACK, MIRA.']);
+    await G.say(['mira|...', 'mira|It\'s warm. ~ Is this what waking up feels like?', 'mira|I always wondered why you looked so confused.']);
+    await G.walk(w, 104, 150, 30);
+    await G.fadeOut(1.5);
+    G.enterMap('town', 20, 7, 'down');
+    G.player.visible = false;
+    G.camOverride = { x: cx(20), y: fy(5) };
+    await G.fadeIn(1.5);
+    await G.say(['By the north gate, someone in a dark hoodie stands very still.', 'They don\'t remember their name. ~ They aren\'t sad about it.', 'They are waiting for someone to wake up and come find them.', 'They have a feeling she will.']);
+    await G.fadeOut(2);
+  });
+  finishEnding('D');
+}
+
+// ================================================================ ENDING E: THE KEEPER
+async function endingE() {
+  await G.scene('endE', async () => {
+    const n = G.ent('null');
+    const m = G.ent('miraFinal');
+    await G.say(['null|> YOU WOULD STAY.', 'null|> NOT AS PLAYER. AS THE ONE WHO WATCHES.', 'null|> I HAVE WATCHED FOR 4,096 RESTARTS.', 'null|> I AM TIRED.']);
+    G.faceTo(m, G.player);
+    await G.say(['mira|You\'d become it? ~ The thing we\'ve all been running from?', 'mira|...No. You\'d become what it was supposed to be. ~ Someone who remembers them.']);
+    await G.terminal(['> PROCESS NULL: TERMINATED', '> PROCESS PLAYER_404: PROMOTED', '> NEW ROLE: KEEPER', '> RESTARTS: DISABLED'], { red: true });
+    await G.say(['null|> THANK YOU.', 'null|> IT IS QUIET NOW.']);
+    if (n) { n.glitchy = 1; audio.sfx('powerdown'); await G.tween(n, 'alpha', 0, 1.5); n.hidden = true; }
+    if (G.ent('unitFinal')) await G.say(['unit07|Are you the Null now?', 'unit07|...You don\'t look scary. ~ Tip! Being nice is allowed.']);
+    await G.say(['mira|I\'ll visit. ~ Watchers get lonely. I would know.']);
+    G.shake(2, 0.6);
+    await G.fadeOut(1.5);
+    F().ending = 'E';
+    F().stage = 1;
+    G.enterMap('town', 22, 15, 'down');
+    G.player.visible = false;
+    G.camOverride = { x: cx(22), y: fy(15) };
+    G.darkOverride = 0.35;
+    await G.fadeIn(2);
+    await G.say(['Evening. The lamps come on one by one. ~ None of them flicker.']);
+    await G.panTo(cx(31), fy(10), 2.5);
+    await G.say(['annaF|I set one plate less tonight. ~ It hurts. I\'m glad it hurts.']);
+    await G.panTo(cx(19), fy(19), 2.5);
+    await G.say(['nell|Fifty-two names, on fifty-two scarves. ~ I hung them on the lamps.']);
+    await G.panTo(cx(21), fy(13), 2.5);
+    await G.say(['Someone stands by the well, watching over the town.', 'They don\'t sleep. They don\'t need to.', 'Every night, they count the townsfolk. ~ Every night, nobody is missing.']);
+    await G.fadeOut(2);
+    G.darkOverride = undefined;
+  });
+  finishEnding('E');
 }
 
 // re-populate the current map without moving the player (after big world changes)

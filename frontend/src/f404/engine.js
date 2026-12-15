@@ -17,6 +17,7 @@ const newPersist = () => ({ ach: {}, endings: {}, lore: {}, seen: {}, settings: 
 
 const THEME = {
   room: { bg: '#07060d', dark: '#0b0a1e', light: 58 },
+  cabin: { bg: '#07060d', dark: '#1a0c06', light: 60 },
   town: { bg: '#07060d', dark: '#0a0f2a', light: 70 },
   debug: { bg: '#000000', dark: '#000a04', light: 60 },
   forest: { bg: '#05040a', dark: '#05071a', light: 66 },
@@ -238,7 +239,7 @@ class Engine {
   surface() {
     const th = this.map.theme;
     if (th === 'facility' || th === 'debug' || th === 'final') return 'metal';
-    if (th === 'room') return 'wood';
+    if (th === 'room' || th === 'cabin') return 'wood';
     if (th === 'forest') return this.player.hidden ? 'grass' : 'snow';
     return 'snow';
   }
@@ -1071,7 +1072,7 @@ class Engine {
 
   drawWeather(c, dt) {
     const th = this.map.theme, W = this.W, H = this.H;
-    const want = th === 'town' ? 70 : th === 'forest' ? 90 : th === 'facility' || th === 'room' ? 24 : th === 'final' ? 40 : 0;
+    const want = th === 'town' ? 70 : th === 'forest' ? 90 : th === 'facility' || th === 'room' || th === 'cabin' ? 24 : th === 'final' ? 40 : 0;
     while (this.weather.length < want) this.weather.push({ x: Math.random() * W, y: Math.random() * H, s: Math.random(), k: Math.random() });
     if (this.weather.length > want) this.weather.length = want;
     const stage = this.flags.stage || 0;
@@ -1310,6 +1311,19 @@ class Engine {
         if (h(1) < 0.4) r(Math.floor(h(2) * 12), Math.floor(h(3) * 12), 4, 2, moss);
         if (ch === 'T') { c.fillStyle = 'rgba(0,0,0,0.25)'; c.beginPath(); c.ellipse(x + 8, y + 15, 10, 3, 0, 0, Math.PI * 2); c.fill(); }
       }
+      return;
+    }
+    if (th === 'cabin') {
+      if (ch === '.') {
+        r(0, 0, 16, 16, '#7a4a2a');
+        for (let yy = 0; yy < 16; yy += 4) { r(0, yy + 3, 16, 1, '#5a3418'); r(((ty * 5 + yy) * 7) % 16, yy, 1, 3, '#5a3418'); }
+        r(0, 0, 16, 1, '#8a5a34');
+      } else if (ch === 'W') {
+        r(0, 0, 16, 16, '#6a3a1e');
+        for (let yy = 0; yy < 13; yy += 4) { r(0, yy, 16, 3, '#8a5028'); r(0, yy, 16, 1, '#a0643a'); r(0, yy + 3, 16, 1, '#3a1e0e'); }
+        r((tx * 5) % 12, 1, 2, 2, '#4a2a14');
+        r(0, 13, 16, 3, '#3a2010'); r(0, 13, 16, 1, '#5a3418');
+      } else r(0, 0, 16, 16, '#140a06');
       return;
     }
     if (th === 'room') {

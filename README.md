@@ -4,7 +4,7 @@
 
 A narrative pixel-art psychological horror game, about 30 minutes long. You wake up in a small room with no memories. The computer on the desk says **WELCOME BACK, PLAYER.** Outside is a quiet snowy town where houses vanish, people repeat themselves, and something called the Null is deleting the world.
 
-Five chapters, three puzzles, a stalking enemy, 12 hidden files, 11 achievements and three endings, one of them secret.
+Seven chapters, three puzzles, a stalking enemy, 13 hidden files, 13 achievements and five endings that depend on the choices you make.
 
 Built with React (Vite) for the interface and canvas rendering, and Python (Flask) for save files. All art, music and sound are original and generated in code; there are no external asset files.
 
@@ -49,7 +49,21 @@ Standing in **tall grass** hides you from the Null, unless it is very close and 
 2. **The Town That Doesn't Exist:** Eli, Mira, a house that disappears, the gate password.
 3. **The Corrupted Files:** the forest, the Null, the memory terminals, Unit 07.
 4. **System Failure:** the server facility, the truth about the player, Mira's secret, the final chase.
-5. **The Last Decision:** three choices, three endings.
+5. **The Town Remembers:** back in the ruined town with the Null walking the streets. Tell five villagers the truth, or let them rest.
+6. **Block 0:** a memory of a cabin and a fire. Mira asks whether you would give her your save.
+7. **The Last Decision:** the final terminal, with up to five choices.
+
+## Endings
+
+| Ending | How to get it |
+|---|---|
+| **A: Reboot** | Always available. |
+| **B: Delete** | Always available. |
+| **C: The Last File** (secret) | Recover all three ORIGIN files and help Unit 07. |
+| **D: Her Turn** | In the cabin, say **Yes** when Mira asks for your save, and either hold her hand or have promised to help her in chapter 3. |
+| **E: The Keeper** | In chapter 5, tell at least three villagers the truth. |
+
+Your chapter 5 answers also change small parts of endings A and B.
 
 ## Systems
 
@@ -62,7 +76,7 @@ Standing in **tall grass** hides you from the Null, unless it is very close and 
 
 ## Testing checklist
 
-This was run as an automated play-through: a headless Edge browser driving the game through its real keyboard input and menus (New Game through all three endings, zero console errors). You can also check by hand:
+This was run as an automated play-through: a headless Edge browser driving the game through its real keyboard input and menus (New Game through all five endings, zero console errors). You can also check by hand:
 
 - [ ] Title: Continue, New Game, Load, Settings, Archive, Achievements, Ending Gallery, Controls and Credits all open and close (ESC goes back).
 - [ ] Ch.1: the door is locked until you use the computer. The bed, mirror, window, shelf and table can all be examined.
@@ -73,7 +87,9 @@ This was run as an automated play-through: a headless Edge browser driving the g
 - [ ] Ch.4: the Null at the end of the corridor; the save manager reveals the truth; the admin terminal holds MIRA.SAV.
 - [ ] Puzzle 3: the locker code is **0404** (DEV LOG 01), which gives the ROOT key. The hidden ORIGIN files are in rack 26, the recycle bin terminal and the office bin. There is a secret room behind the loose admin panel.
 - [ ] The final chase: reach the core door and survive the 2-second authorization.
-- [ ] Ch.5: REBOOT gives ending A, DELETE gives ending B. RECOVER FILE 404 (ending C) appears only if you helped Unit 07 and recovered all three ORIGIN files.
+- [ ] Ch.5: the core sends you back to town. Your house is locked until all five villagers (Eli, Anna, Nell, Tom, Benny) have answered. Telling Anna and Tom the truth gives their faces back. Mira then waits by your house.
+- [ ] Ch.6: the cabin memory plays, Mira asks two questions, the crayon drawing is a hidden file, and the fire leads to the final room.
+- [ ] Ch.7: REBOOT gives A, DELETE gives B. RECOVER FILE 404 (C), GIVE MIRA YOUR SAVE (D) and TAKE THE NULL'S PLACE (E) appear only when their conditions are met.
 - [ ] Saving and loading: save to a slot from the pause menu, quit, then load it from the title.
 - [ ] Settings take effect immediately and are remembered.
 

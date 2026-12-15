@@ -192,7 +192,7 @@ function Gallery({ onClose, onView }) {
         {Object.entries(ENDINGS).map(([k, e]) => (
           <button key={k} className={'gcard e' + k + (got[k] ? ' got' : '')} disabled={!got[k]} onClick={() => onView(k)}>
             <b>{got[k] ? e.title : `ENDING ${k} — ???`}</b>
-            <span>{got[k] ? e.desc : k === 'C' ? 'A secret. Some files were never meant to be found... or were they?' : 'Not yet reached.'}</span>
+            <span>{got[k] ? e.desc : e.hint ? `Hint: ${e.hint}` : 'Not yet reached.'}</span>
             {got[k] && <em>View ending</em>}
           </button>
         ))}
@@ -378,7 +378,11 @@ function storyLog() {
   if (f.truth) out.push('Learned the truth: you are PLAYER_404.SAV, the last save file.');
   if (f.miraSecret) out.push("Read MIRA.SAV. She wants your save file.");
   if (f.miraRevealed) out.push('Mira asked for your file. The Null came.');
-  if (f.coreOpen) out.push('Reached the core.');
+  if (f.coreOpen) out.push('Reached the core. It sent you back to the surface.');
+  const rem = Object.entries(f.rem || {});
+  if (rem.length) out.push(`Spoke to the town (${rem.length}/5): told ${rem.filter(([, v]) => v === 'truth').length} the truth, let ${rem.filter(([, v]) => v === 'rest').length} rest.`);
+  if (f.cabinDone) out.push(f.giveMira ? 'In the cabin of Block 0, you told Mira you would give her your save.' : 'In the cabin of Block 0, you remembered the first fire.');
+  if (f.finalArrived) out.push('Reached the final terminal.');
   return out.length ? out : ['Nothing yet. You only just woke up.'];
 }
 
@@ -569,9 +573,9 @@ function EndingScreen({ ending, onDone }) {
   const E = ENDINGS[ending.id];
   const [phase, setPhase] = useState(0); // 0..lines, then credits
   useEffect(() => {
-    audio.music(ending.id === 'A' ? 'endA' : ending.id === 'B' ? 'endB' : 'endC');
+    audio.music({ A: 'endA', B: 'endB', C: 'endC', D: 'endC', E: 'endA' }[ending.id] || 'endA');
     const tms = [];
-    const delays = ending.id === 'C' ? [1500, 7500, 13500] : [1500, 7000];
+    const delays = ENDINGS[ending.id].lines.map((_, i) => 1500 + i * 6000).concat([1500 + ENDINGS[ending.id].lines.length * 6000]);
     delays.forEach((d, i) => tms.push(setTimeout(() => { setPhase(i + 1); if (ending.id === 'C' && i === 1) sfx('glitch'); }, d)));
     return () => tms.forEach(clearTimeout);
   }, [ending]);
@@ -581,10 +585,10 @@ function EndingScreen({ ending, onDone }) {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [phase, creditsAt, onDone]);
-  const line = ending.id === 'C' ? (phase === 1 ? E.lines[0] : phase === 2 ? E.lines[1] : null) : phase === 1 ? E.lines[0] : null;
+  const line = phase >= 1 && phase <= E.lines.length ? E.lines[phase - 1] : null;
   return (
     <div className={'ending e' + ending.id}>
-      {line && <div className={'eline' + (phase === 2 && ending.id === 'C' ? ' notfound' : '')}>{line}</div>}
+      {line && <div key={phase} className={'eline' + (phase === 2 && ending.id === 'C' ? ' notfound' : '')}>{line}</div>}
       {phase >= creditsAt && (
         <div className="roll">
           <div className="etitle">{E.title}</div>
@@ -647,7 +651,7 @@ function Title({ onStart, onLoadData }) {
         <div className="tag">Some things were never meant to be remembered.</div>
       </div>
       <Menu items={items} className="tmenu" />
-      <div className="foot">{Object.keys(G.persist.endings).length}/3 endings · {Object.keys(G.persist.ach).length}/{Object.keys(ACH).length} achievements</div>
+      <div className="foot">{Object.keys(G.persist.endings).length}/{Object.keys(ENDINGS).length} endings · {Object.keys(G.persist.ach).length}/{Object.keys(ACH).length} achievements</div>
     </div>
   );
 }

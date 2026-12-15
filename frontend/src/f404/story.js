@@ -15,6 +15,8 @@ export const LOOKS = {
   gus: { skin: '#e0b898', hair: '#d8d8e0', hairStyle: 'bald', beard: true, top: '#6a4a3a', topStyle: 'coat', accent: '#c8a040', bottom: '#3a3030' },
   nell: { skin: '#f0d8c8', hair: '#c8c8d8', hairStyle: 'bun', top: '#7a6ab0', dress: true, shoes: '#4a3a4a' },
   pim: { skin: '#e8c8a8', hair: '#2a2a2a', hairStyle: 'short', top: '#5a6a8a', bottom: '#3a3a4a', eyes: 'closed' },
+  kidPlayer: { child: true, skin: '#f0d0b8', hair: '#2a2440', hairStyle: 'messy', top: '#4a5a9a', topStyle: 'hoodie', accent: '#c8d0f0', bottom: '#2a2a44', shoes: '#d8d8e8' },
+  kidMira: { child: true, skin: '#f4e6de', hair: '#1a1424', hairStyle: 'long', top: '#ecebf6', dress: true, bottom: '#ecebf6', shoes: '#8a8aa8' },
   pimAwake: { skin: '#e8c8a8', hair: '#2a2a2a', hairStyle: 'short', top: '#5a6a8a', bottom: '#3a3a4a' },
 };
 
@@ -26,6 +28,8 @@ export const SPEAKERS = {
   null: { name: 'THE NULL', look: 'null', style: 'system', pitch: 90, wave: 'sawtooth' },
   sys: { name: 'SYSTEM', style: 'system', pitch: 1200 },
   eli: { name: 'ELI', look: 'eli', pitch: 380 },
+  kidYou: { name: 'YOU?', look: 'kidPlayer', pitch: 760, wave: 'triangle' },
+  kidMira: { name: 'MIRA?', look: 'kidMira', pitch: 980, wave: 'sine' },
   unit07: { name: 'UNIT 07', look: 'unit07', pitch: 880, wave: 'triangle' },
   anna: { name: 'ANNA', look: 'anna', pitch: 600, wave: 'triangle' },
   annaF: { name: 'ANNA', look: 'annaFace', pitch: 600, wave: 'triangle' },
@@ -109,6 +113,10 @@ export const LORE = {
     title: 'Team Photo', ch: 4, hidden: true, about: 'dev',
     text: "A photo of a small team in front of a whiteboard covered in maps of the town.\n\nFour people. Three faces have been cut out with scissors, neatly.\n\nThe fourth, a tired young person in a grey sweater, is circled in red marker.\n\nBelow: 'ROWAN — last one out, turn off the lights.'",
   },
+  h_firelight: {
+    title: 'Crayon Drawing', ch: 6, hidden: true, about: 'mira',
+    text: "A crayon drawing taped low on the cabin wall, at a child's height.\n\nTwo stick figures by an orange scribble of fire. One has a hood. One has long black hair. They're holding hands.\n\nAbove them, in careful capitals: 'ME AND MIRA. SHE IS THE PART OF ME THAT REMEMBERS.'\n\nSigned in the corner: 'ROWAN, AGE 8.'\n\nThe developer drew the first save file before they ever wrote one.",
+  },
   h_readme: {
     title: 'README_LAST.TXT', ch: 5, hidden: true, about: 'dev',
     text: "README_LAST.TXT\n\nIf you got here, you read everything. Thank you. Nobody reads the files.\n\nThere's no right answer.\nReboot, and the town lives, the loop lives, and you live. Again and again.\nDelete, and the pain stops. So does everything else.\n\nIf you found the other way: it will cost you.\nBut it's the only ending where nobody has to forget.\n\n— R.",
@@ -128,6 +136,8 @@ export const ACH = {
   reboot: { name: 'REBOOT', desc: 'Complete Ending A.' },
   delete: { name: 'DELETE', desc: 'Complete Ending B.' },
   last_file: { name: 'THE LAST FILE', desc: 'Unlock Ending C.' },
+  her_turn: { name: 'HER TURN', desc: 'Complete Ending D.' },
+  keeper: { name: 'THE KEEPER', desc: 'Complete Ending E.' },
   nothing_left: { name: 'NOTHING LEFT BEHIND', desc: 'Discover all hidden files.' },
 };
 
@@ -135,7 +145,9 @@ export const ACH = {
 export const ENDINGS = {
   A: { title: 'ENDING A — REBOOT', desc: 'You restarted the world. The town remembers. Mira does not come back.', lines: ['THANK YOU FOR PLAYING.'] },
   B: { title: 'ENDING B — DELETE', desc: 'You let the Null finish its work. No more resets.', lines: ['NO MORE RESETS. NO MORE PAIN.'] },
-  C: { title: 'ENDING C — THE LAST FILE', desc: 'You gave your save file back to the one it belonged to.', lines: ['FILE 404: SUCCESSFULLY RECOVERED.', 'PLAYER NOT FOUND.'] },
+  C: { title: 'ENDING C — THE LAST FILE', desc: 'You gave your save file back to the one it belonged to.', lines: ['FILE 404: SUCCESSFULLY RECOVERED.', 'PLAYER NOT FOUND.'], hint: 'Find every ORIGIN file and help Unit 07.' },
+  D: { title: 'ENDING D — HER TURN', desc: 'You gave Mira your save. She woke up in your room. You wait by the gate.', lines: ['WELCOME BACK, MIRA.', 'SOMEONE ELSE WAITS BY THE GATE NOW.'], hint: 'Trust Mira, all the way to the fire.' },
+  E: { title: 'ENDING E — THE KEEPER', desc: 'You took the Null\'s place and stayed to watch over the town.', lines: ['PROCESS: PLAYER_404', 'STATUS: WATCHING OVER THEM.'], hint: 'Tell the town the truth.' },
 };
 
 export const CHAPTERS = {
@@ -143,7 +155,9 @@ export const CHAPTERS = {
   2: "THE TOWN THAT DOESN'T EXIST",
   3: 'THE CORRUPTED FILES',
   4: 'SYSTEM FAILURE',
-  5: 'THE LAST DECISION',
+  5: 'THE TOWN REMEMBERS',
+  6: 'BLOCK 0',
+  7: 'THE LAST DECISION',
 };
 
 export const CREDITS = [
