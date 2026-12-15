@@ -4,7 +4,7 @@
 
 A narrative pixel-art psychological horror game, about 30 minutes long. You wake up in a small room with no memories. The computer on the desk says **WELCOME BACK, PLAYER.** Outside is a quiet snowy town where houses vanish, people repeat themselves, and something called the Null is deleting the world.
 
-Seven chapters, three puzzles, a stalking enemy, 13 hidden files, 13 achievements and five endings that depend on the choices you make.
+Create your own character, then play through seven chapters, three puzzles, a stalking enemy, 13 hidden files, 13 achievements and five endings that depend on the choices you make.
 
 Built with React (Vite) for the interface and canvas rendering, and Python (Flask) for save files. All art, music and sound are original and generated in code; there are no external asset files.
 
@@ -43,6 +43,23 @@ If the Python server isn't running, the game still works and saves to the browse
 
 Standing in **tall grass** hides you from the Null, unless it is very close and you are moving.
 
+## Character creation
+
+**New Game** opens the character creator before the story starts. Whatever you pick is used by the in-game sprite, dialogue portraits, the child version of you in Block 0 and the ending cinematics, and it is stored in every save.
+
+- **Name:** up to 16 letters and numbers, default PLAYER, with Random Name. Mira, the Null, the terminals, the dev notes and the endings all use it.
+- **Body:** male or female, plus 6 skin tones.
+- **Hair:** 11 styles (short, long, messy, spiky, curly, ponytail, bob cut, side part, medium, bun, buzz cut) and 12 colors.
+- **Eyes:** 4 styles (round, big, narrow, lashes) and 7 colors.
+- **Top:** T-shirt, hoodie, long-sleeved, jacket, sweater, uniform or casual shirt.
+- **Pants:** jeans, shorts, cargo pants, joggers or trousers.
+- **Shoes:** sneakers, boots, casual shoes or high-tops.
+- **Colors:** 15 colors each for top, pants and shoes. Every color row also has a custom color picker.
+- **Preview:** live and animated, with front, left, back and right views, idle (with blinking) and walking. **Randomize** and **Reset Appearance** change the whole look at once.
+- **Starting:** you **Confirm Character** first, then **Start Game**.
+
+Saves made before the creator existed, or with broken character data, load with the default character.
+
 ## Chapters
 
 1. **The Awakening:** the starting room, the computer, the locked door.
@@ -78,6 +95,8 @@ Your chapter 5 answers also change small parts of endings A and B.
 
 This was run as an automated play-through: a headless Edge browser driving the game through its real keyboard input and menus (New Game through all five endings, zero console errors). You can also check by hand:
 
+- [ ] New Game: the character creator opens. Every option changes the preview. An empty name is rejected. Start Game only works after Confirm Character.
+- [ ] Your character, with its name, appears in the room, every map, the cabin memory and the endings. It survives saving and loading.
 - [ ] Title: Continue, New Game, Load, Settings, Archive, Achievements, Ending Gallery, Controls and Credits all open and close (ESC goes back).
 - [ ] Ch.1: the door is locked until you use the computer. The bed, mirror, window, shelf and table can all be examined.
 - [ ] Ch.2: meet Mira at the north gate. Get Eli's photograph by asking "Anything for sale?" three times. The Miller house vanishes; take fragment 1 and every villager stares.
@@ -104,6 +123,8 @@ frontend/src/f404/
   world.js                   map layouts
   art.js                     all pixel art, drawn in code
   audio.js                   synthesized music, ambience, positional sound and effects
+  character.js               character options, randomizer, save-data validation
+  CharCreator.jsx            the character creation screen
   story.js                   characters, items, lore files, achievements, endings
   styles404.css              UI styling
 ```

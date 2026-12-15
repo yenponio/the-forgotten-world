@@ -245,7 +245,7 @@ POP.room = () => {
 async function useComputer() {
   const f = F();
   if (!f.pcUsed) {
-    await G.terminal(['BOOT OK', '> USER: PLAYER', '> LAST LOGIN: 0 SECONDS AGO', '> RESTART COUNT: 4,096', '>', '> WELCOME BACK, PLAYER.']);
+    await G.terminal(['BOOT OK', '> USER: {NAMEU}', '> LAST LOGIN: 0 SECONDS AGO', '> RESTART COUNT: 4,096', '>', '> WELCOME BACK, {NAMEU}.']);
     G.setFlag('pcUsed');
     G.ent('pc').on = true;
     G.glitch(0.3, 0.5);
@@ -257,7 +257,7 @@ async function useComputer() {
   const n = bump('pc');
   const msgs = [
     ['> ARE YOU STILL THERE?'],
-    ['> THE DOOR IS OPEN, PLAYER.', '> THEY ARE WAITING. THEY ARE ALWAYS WAITING.'],
+    ['> THE DOOR IS OPEN, {NAMEU}.', '> THEY ARE WAITING. THEY ARE ALWAYS WAITING.'],
     ['> STOP CHECKING THE COMPUTER.', '> (THAT IS WHAT YOU SAID LAST TIME TOO.)'],
   ];
   await G.terminal(msgs[Math.min(n, msgs.length - 1)]);
@@ -321,7 +321,7 @@ POP.town = () => {
   // plaza
   prop('board', PROPS.board(), cx(19), 14 * T + 4, { label: 'Noticeboard', use: async () => { if (!G.has('notice')) G.give('notice', true); await G.readDoc('notice'); } });
   prop('well', PROPS.well(), cx(20), 16 * T + 8, { w: 28, h: 10, label: 'Well', emit: 'water', emitRange: 60, use: () => G.say(st >= 2
-    ? ['You lean over the well.', 'Something at the bottom is whispering a name. Not "Player". A real name.', 'Yours, maybe. ~ You can\'t quite make it out.']
+    ? ['You lean over the well.', 'Something at the bottom is whispering a name. ~ {NAME}.', 'Yours. ~ But it sounds older, like it belonged to someone before you.']
     : ['A stone well. You drop a pebble in.', '...', 'You never hear it land.']) });
   prop('statue', PROPS.statue(), cx(26), 15 * T + 14, { label: 'Statue', use: () => G.say(bump('statue')
     ? ['Was it always standing here?']
@@ -394,7 +394,7 @@ async function meetMira() {
     const m = G.ent('mira');
     await G.walk(m, m.x + 16, m.y + 8, 30);
     G.faceTo(m, G.player);
-    await G.say(['mira|Oh. ~ You\'re awake.', 'mira|Sorry. I wasn\'t sure it would be you, this time.']);
+    await G.say(['mira|Oh. ~ You\'re awake.', 'mira|Wait... {NAME}? ~ You remember me, don\'t you?', 'mira|...No. Of course you don\'t. ~ Sorry. I wasn\'t sure it would be you, this time.']);
     const r = await G.ask('mira|...', ['Who are you?', '"This time"?']);
     if (r === 0) await G.say(['mira|Mira. ~ I live here. Sort of. On the edges.']);
     else await G.say(['mira|A figure of speech. ~ Don\'t worry about it.', 'mira|I\'m Mira, by the way.']);
@@ -750,7 +750,7 @@ async function forestSighting() {
     audio.sfx('static', { dur: 1.2 });
     await G.tween(n, 'alpha', 1, 1);
     await G.wait(0.8);
-    await G.say(['null|> PROCESS: NULL', 'null|> STATUS: ACTIVE', 'null|> YOU SHOULD NOT BE AWAKE.']);
+    await G.say(['null|> PROCESS: NULL', 'null|> STATUS: ACTIVE', 'null|> YOU SHOULD NOT BE AWAKE.', 'null|> YOU SHOULD NOT BE HERE, {NAMEU}.']);
     G.glitch(0.4, 0.8);
     audio.sfx('glitch');
     G.remove('nullSight');
@@ -905,7 +905,7 @@ async function hatchScene() {
     m.look = 'mira';
     await G.say(['mira|...Sorry. The forest gets into everything. ~ Into me, too.']);
     const r = await G.ask('mira|...', ['You said you couldn\'t leave the town.', 'Your eyes just changed.']);
-    if (r === 0) await G.say(['mira|I can\'t. ~ I didn\'t. I\'m not really here.', 'mira|Don\'t look at me too closely, Player.']);
+    if (r === 0) await G.say(['mira|I can\'t. ~ I didn\'t. I\'m not really here.', 'mira|Don\'t look at me too closely, {NAME}.']);
     else await G.say(['mira|Did they? ~ It happens when I\'m far from where I\'m supposed to be.']);
     await G.say(['mira|Down there is the place that keeps this world. If there\'s a way to save it, it\'s below.', 'mira|Whatever you read down there... ~ whatever they say about me...']);
     const r2 = await G.ask('mira|Will you still help me?', ['I\'ll help you.', 'I don\'t know yet.']);
@@ -1158,7 +1158,7 @@ async function miraReveal() {
     G.glitch(0.8, 1);
     audio.sfx('alarm');
     G.shake(4, 0.8);
-    await G.say(['null|> UNAUTHORIZED TRANSFER DETECTED.', 'null|> CONTAINMENT.', 'mira|It\'s coming. ~ Run to the core, Player. We\'ll finish this there.']);
+    await G.say(['null|> UNAUTHORIZED TRANSFER DETECTED.', 'null|> CONTAINMENT.', 'mira|It\'s coming. ~ Run to the core, {NAME}. We\'ll finish this there.']);
     await G.tween(m, 'alpha', 0, 0.5);
     G.remove('miraR');
     G.musicLock = false;
@@ -1238,7 +1238,7 @@ async function finalArrival() {
     if (miraReady()) await G.say(['mira|And one that isn\'t written. ~ You said yes, by the fire.', 'mira|I won\'t hold you to it. ~ But I won\'t pretend I didn\'t hear it.']);
     else await G.say(['mira|Or you give your file to me and I— [g]', 'mira|...', 'mira|No. ~ That isn\'t one of the options, is it.']);
     if (truths() >= 3) await G.say(['null|> YOU TOLD THEM THE TRUTH.', 'null|> THEY WILL NEED SOMEONE WHO REMEMBERS WHEN I AM GONE.', 'null|> ...SOMEONE COULD STAY.']);
-    await G.say(['null|> THE TERMINAL IS YOURS, PLAYER.']);
+    await G.say(['null|> THE TERMINAL IS YOURS, {NAMEU}.']);
   });
   G.pendingAutosave = true;
 }
@@ -1293,7 +1293,7 @@ function finishEnding(id) {
 
 async function endingA() {
   await G.scene('endA', async () => {
-    await G.say(['null|> REBOOT ACCEPTED.', 'mira|...So it\'s them. ~ It\'s always them.', 'mira|That\'s okay. They need you more than I do.', 'mira|Goodbye, Player. Try to—']);
+    await G.say(['null|> REBOOT ACCEPTED.', 'mira|...So it\'s them. ~ It\'s always them.', 'mira|That\'s okay. They need you more than I do.', 'mira|Goodbye, {NAME}. Try to—']);
     const m = G.ent('miraFinal');
     m.glitchy = 0.9;
     audio.sfx('glitch');
@@ -1383,7 +1383,7 @@ async function endingC() {
     audio.sfx('fragment');
     G.fx.white = 0;
     await G.tween(G.fx, 'white', 1, 2.5);
-    await G.say(['null|> FILE COMPLETE.', 'null|> LOOP TERMINATED.', 'null|> ...THANK YOU, PLAYER.']);
+    await G.say(['null|> FILE COMPLETE.', 'null|> LOOP TERMINATED.', 'null|> ...THANK YOU, {NAMEU}.']);
     F().ending = 'C';
     F().stage = 0;
     G.enterMap('town', 22, 15, 'down');
@@ -1395,7 +1395,7 @@ async function endingC() {
     await G.panTo(cx(33), fy(26), 2.5);
     await G.say(['benny|Unit! Over here! Help me with the snowman!', 'unit07|Tip! Bigger at the bottom. ~ I remember that one.']);
     await G.panTo(cx(19), fy(19), 2.5);
-    await G.say(['nell|Strange. I knitted one scarf too many this year.', 'nell|I can\'t remember who it\'s for. ~ But I remember that I can\'t. That\'s new.']);
+    await G.say(['nell|Strange. I knitted one scarf too many this year.', 'nell|I can\'t remember who it\'s for. ~ But I remember that I can\'t. That\'s new.', 'A name is stitched into the end of the scarf: {NAME}.']);
     await G.panTo(cx(6), fy(9), 2.5);
     await G.say(['Your house. The door is open. Nobody comes out.', 'On the desk inside, a computer turns itself off.']);
     await G.fadeOut(2.5);
@@ -1705,7 +1705,7 @@ async function endingD() {
     if (G.ent('unitFinal')) await G.say(['unit07|Mira? ~ Will you remember me?', 'mira|I\'ll remember everyone. ~ It\'s the one thing I\'ve always been good at.']);
     await G.say(['null|> ...', 'null|> SHE WILL LOOP NOW. NOT YOU.', 'null|> I HOPE SHE IS KINDER TO HERSELF THAN YOU WERE.']);
     await G.walk(m, G.player.x - 12, G.player.y, 30);
-    await G.say(['mira|Hey. ~ Thank you. For the first time, I get to be the one who wakes up.', 'mira|I\'ll find you. Every restart. ~ That\'s my promise this time.']);
+    await G.say(['mira|Hey. ~ Thank you, {NAME}. For the first time, I get to be the one who wakes up.', 'mira|I\'ll find you. Every restart. ~ That\'s my promise this time.']);
     audio.sfx('fragment');
     G.fx.white = 0;
     await G.tween(G.fx, 'white', 1, 2);
@@ -1725,7 +1725,7 @@ async function endingD() {
     G.player.visible = false;
     G.camOverride = { x: cx(20), y: fy(5) };
     await G.fadeIn(1.5);
-    await G.say(['By the north gate, someone in a dark hoodie stands very still.', 'They don\'t remember their name. ~ They aren\'t sad about it.', 'They are waiting for someone to wake up and come find them.', 'They have a feeling she will.']);
+    await G.say(['By the north gate, someone in a dark hoodie stands very still.', 'Their name was {NAME}. ~ They don\'t remember it. They aren\'t sad about it.', 'They are waiting for someone to wake up and come find them.', 'They have a feeling she will.']);
     await G.fadeOut(2);
   });
   finishEnding('D');
@@ -1759,7 +1759,7 @@ async function endingE() {
     await G.panTo(cx(19), fy(19), 2.5);
     await G.say(['nell|Fifty-two names, on fifty-two scarves. ~ I hung them on the lamps.']);
     await G.panTo(cx(21), fy(13), 2.5);
-    await G.say(['Someone stands by the well, watching over the town.', 'They don\'t sleep. They don\'t need to.', 'Every night, they count the townsfolk. ~ Every night, nobody is missing.']);
+    await G.say(['{NAME} stands by the well, watching over the town.', 'They don\'t sleep. They don\'t need to.', 'Every night, they count the townsfolk. ~ Every night, nobody is missing.']);
     await G.fadeOut(2);
     G.darkOverride = undefined;
   });

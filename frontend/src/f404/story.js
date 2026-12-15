@@ -119,7 +119,7 @@ export const LORE = {
   },
   h_readme: {
     title: 'README_LAST.TXT', ch: 5, hidden: true, about: 'dev',
-    text: "README_LAST.TXT\n\nIf you got here, you read everything. Thank you. Nobody reads the files.\n\nThere's no right answer.\nReboot, and the town lives, the loop lives, and you live. Again and again.\nDelete, and the pain stops. So does everything else.\n\nIf you found the other way: it will cost you.\nBut it's the only ending where nobody has to forget.\n\n— R.",
+    text: "README_LAST.TXT\n\nIf you got here, {NAME}, you read everything. Thank you. Nobody reads the files.\n\nThere's no right answer.\nReboot, and the town lives, the loop lives, and you live. Again and again.\nDelete, and the pain stops. So does everything else.\n\nIf you found the other way: it will cost you.\nBut it's the only ending where nobody has to forget.\n\n— R.",
   },
 };
 export const HIDDEN_LORE = Object.keys(LORE).filter((k) => LORE[k].hidden);

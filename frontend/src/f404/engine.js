@@ -5,6 +5,7 @@ import { MAPS, SOLID, tileAt, LOCKERS } from './world.js';
 import { audio } from './audio.js';
 import { bridge, toast } from './bridge.js';
 import { api } from './api.js';
+import { applyPlayerChar, DEFAULT_CHAR } from './character.js';
 import { LOOKS, SPEAKERS, LORE, HIDDEN_LORE, ACH, ITEMS, CHAPTERS } from './story.js';
 
 const DIRV = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
@@ -579,7 +580,7 @@ class Engine {
       if (this.skip) continue;
       const { who, text } = this.parseLine(line);
       const sp = SPEAKERS[who];
-      await this.uiWait((done) => bridge.set({ dialogue: { who, name: sp.name, style: sp.style || '', look: sp.look, pitch: sp.pitch, wave: sp.wave, text, resolve: done } }));
+      await this.uiWait((done) => bridge.set({ dialogue: { who, name: this.speakerName(who, sp), style: sp.style || '', look: sp.look, pitch: sp.pitch, wave: sp.wave, text: this.fmt(text), resolve: done } }));
     }
     bridge.set({ dialogue: null });
     this.lastClose = performance.now();
@@ -590,7 +591,7 @@ class Engine {
     const sp = SPEAKERS[who];
     const wasSkip = this.skip;
     this.skip = false;
-    const r = await this.uiWait((done) => bridge.set({ dialogue: { who, name: sp.name, style: sp.style || '', look: sp.look, pitch: sp.pitch, wave: sp.wave, text, choices: options, resolve: done } }), false);
+    const r = await this.uiWait((done) => bridge.set({ dialogue: { who, name: this.speakerName(who, sp), style: sp.style || '', look: sp.look, pitch: sp.pitch, wave: sp.wave, text: this.fmt(text), choices: options.map((o) => this.fmt(o)), resolve: done } }), false);
     bridge.set({ dialogue: null });
     this.lastClose = performance.now();
     this.skip = wasSkip;
@@ -601,7 +602,7 @@ class Engine {
   async terminal(lines, opt = {}) {
     if (this.skip && !opt.input) return null;
     audio.sfx('crt');
-    const r = await this.uiWait((done) => bridge.set({ terminal: { lines, input: !!opt.input, prompt: opt.prompt || '>', red: !!opt.red, resolve: done } }), !opt.input);
+    const r = await this.uiWait((done) => bridge.set({ terminal: { lines: lines.map((l) => this.fmt(l)), input: !!opt.input, prompt: opt.prompt || '>', red: !!opt.red, resolve: done } }), !opt.input);
     bridge.set({ terminal: null });
     this.lastClose = performance.now();
     return r;
@@ -610,7 +611,7 @@ class Engine {
   async readDoc(loreId, style = 'paper') {
     this.discover(loreId);
     const L = LORE[loreId];
-    await this.uiWait((done) => bridge.set({ doc: { title: L.title, text: L.text, style, resolve: done } }), false);
+    await this.uiWait((done) => bridge.set({ doc: { title: this.fmt(L.title), text: this.fmt(L.text), style, resolve: done } }), false);
     bridge.set({ doc: null });
     this.lastClose = performance.now();
   }
@@ -783,7 +784,7 @@ class Engine {
     const p = this.player;
     return {
       v: 1, map: this.mapId, x: p.x, y: p.y, dir: p.dir, flags: JSON.parse(JSON.stringify(this.flags)), inv: [...this.inv], playtime: this.playtime,
-      meta: { chapter: this.flags.ch || 1, chapterName: CHAPTERS[this.flags.ch || 1], place: this.map?.name || '', playtime: Math.round(this.playtime), date: Date.now() },
+      meta: { name: this.playerName, chapter: this.flags.ch || 1, chapterName: CHAPTERS[this.flags.ch || 1], place: this.map?.name || '', playtime: Math.round(this.playtime), date: Date.now() },
     };
   }
   async saveTo(slot) {
@@ -792,12 +793,13 @@ class Engine {
   }
   canSave() { return this.mode === 'game' && !this.busy && !this.catching && !this.ents.some((e) => e.isNull && (e.state === 'chase' || e.state === 'search')); }
 
-  async startGame(data) {
+  async startGame(data, char) {
     this.resetRun();
     this.mode = 'game';
     this.fx.fade = 1;
     if (data) {
       this.flags = data.flags || {};
+      this.flags.char = applyPlayerChar(this.flags.char);
       this.inv = data.inv || [];
       this.playtime = data.playtime || 0;
       this.enterMap(data.map, 0, 0, data.dir);
@@ -808,7 +810,7 @@ class Engine {
       await this.fadeIn(0.8);
       if (this.hooks.afterLoad) await this.hooks.afterLoad();
     } else {
-      this.flags = { ch: 1, stage: 0, talk: {}, lore: {}, log: [] };
+      this.flags = { ch: 1, stage: 0, talk: {}, lore: {}, log: [], char: applyPlayerChar(char || DEFAULT_CHAR) };
       this.inv = [];
       this.playtime = 0;
       bridge.set({ screen: 'game', hud: false });
@@ -946,9 +948,16 @@ class Engine {
 
   groundKey() { return this.mapId + '|' + (this.mapId === 'town' ? this.flags.stage || 0 : 0) + '|' + [...(this.openTiles || [])].join(';') + '|' + (this.groundExtra || ''); }
 
+  blinking(seed) { return (this.t + (Math.abs(seed) % 7) * 0.53) % 3.7 < 0.13; }
+
+  // the player's chosen name, used by the {NAME} token in every line of text
+  get playerName() { return (this.flags && this.flags.char && this.flags.char.name) || DEFAULT_CHAR.name; }
+  fmt(text) { return typeof text === 'string' ? text.replace(/\{NAMEU\}/g, this.playerName.toUpperCase()).replace(/\{NAME\}/g, this.playerName) : text; }
+  speakerName(who, sp) { return who === 'you' ? this.playerName : sp.name; }
+
   drawPlayer(c) {
     const p = this.player;
-    const img = humanSprite('player', LOOKS.player, p.dir, p.frame);
+    const img = humanSprite('player', LOOKS.player, p.dir, p.frame, p.frame === 0 && this.blinking(0) ? 'blink' : 'stand');
     c.fillStyle = 'rgba(0,0,0,0.22)';
     c.fillRect(Math.round(p.x - 6 - this.cx), Math.round(p.y - 1 - this.cy), 12, 2);
     if (p.hidden) c.globalAlpha = 0.6;
@@ -968,7 +977,8 @@ class Engine {
     c.globalAlpha = a;
     if (e.npc) {
       if (e.shadow !== false) { c.fillStyle = 'rgba(0,0,0,0.2)'; c.fillRect(x - 6, y - 1, 12, 2); }
-      const img = humanSprite(e.look, LOOKS[e.look], e.dir, e.frame, e.pose);
+      const pose = e.pose === 'stand' && e.frame === 0 && e.mode !== 'sleep' && this.blinking(e.x) ? 'blink' : e.pose;
+      const img = humanSprite(e.look, LOOKS[e.look], e.dir, e.frame, pose);
       if (e.glitchy && hash(Math.floor(this.t * 12), e.x | 0, 2) < (e.glitchy || 0)) this.drawSliced(c, img, x - 9, y - 25);
       else c.drawImage(img, x - 9, y - 25);
       if (e.mode === 'sleep' && !e.awake) {

@@ -45,6 +45,7 @@ export function outlined(src, col = OUT) {
 }
 
 const cache = new Map();
+export function uncache(test) { for (const k of [...cache.keys()]) if (test(k)) cache.delete(k); }
 export function cached(key, make) {
   let v = cache.get(key);
   if (!v) { v = make(); cache.set(key, v); }
@@ -76,6 +77,8 @@ export const textWidth = (s) => String(s).length * 4 - 1;
 // ---------------------------------------------------------------- characters
 // 16x24 humanoid. look: { skin, hair, hairStyle, top, topStyle, bottom, shoes, accent, faceless, eyes, eyeCol, child, beard, glasses, cap }
 export function drawHuman(c, ox, oy, L, dir = 'down', frame = 0, pose = 'stand') {
+  if (L.custom) return drawCustomHuman(c, ox, oy, L, dir, frame, pose);
+  if (pose === 'blink') { pose = 'stand'; if (L.eyes !== 'glow') L = { ...L, eyes: 'closed' }; }
   const flip = dir === 'left';
   const side = dir === 'left' || dir === 'right';
   const up = dir === 'up';
@@ -199,6 +202,214 @@ export function drawHuman(c, ox, oy, L, dir = 'down', frame = 0, pose = 'stand')
   if (L.beard && !up) {
     if (side) { r(8, hy + 7, 5, 4, L.beardCol || '#e8e8f0'); }
     else { r(4, hy + 7, 8, 4, L.beardCol || '#e8e8f0'); r(5, hy + 11, 6, 1, L.beardCol || '#e8e8f0'); }
+  }
+}
+
+// ---------------------------------------------------------------- player character (layered, customizable)
+// Layers, drawn back to front: hair behind the head, legs + pants, shoes, body + top, arms, head, eyes, hair.
+// Every layer is drawn for all four directions and both body types.
+export function drawCustomHuman(c, ox, oy, L, dir = 'down', frame = 0, pose = 'stand') {
+  const flip = dir === 'left';
+  const side = dir === 'left' || dir === 'right';
+  const up = dir === 'up';
+  const blink = pose === 'blink';
+  const sitting = pose === 'sit';
+  const W = 16;
+  const r = (x, y, w, h, col) => { if (!col || w <= 0 || h <= 0) return; c.fillStyle = col; c.fillRect(ox + (flip ? W - x - w : x), oy + y, w, h); };
+  const kid = !!L.child;
+  const fem = L.body === 'female';
+  const G = kid
+    ? { hy: 5, bx: 5, bw: 6, by: 15, bh: 4, legY: 19, legH: 3, lw: 2, lx: [6, 8] }
+    : { hy: 1, bx: 4, bw: 8, by: 11, bh: 7, legY: 18, legH: 4, lw: 3, lx: [5, 8] };
+  const { hy, bx, bw, by, bh, legY, legH, lw } = G;
+  const skin = L.skin, skinD = shade(skin, -0.14);
+  const hair = L.hair, hairD = shade(hair, -0.3), hairL = shade(hair, 0.25);
+  const top = L.top, topD = shade(top, -0.25), topL = shade(top, 0.2);
+  const bot = L.bottom, botD = shade(bot, -0.25), botL = shade(bot, 0.18);
+  const shoe = L.shoes, shoeD = shade(shoe, -0.3);
+  const sole = /^#[c-f]/i.test(shoe) ? '#8a8a98' : '#ecebf4';
+  const ts = L.topStyle, ps = L.bottomStyle, ss = L.shoeStyle, hs = L.hairStyle;
+  const H = (x, y, w, h, col = hair) => r(x, hy + y, w, h, col);
+
+  // ---- hair behind the head (long styles seen from the front / side)
+  if (!up) {
+    if (hs === 'long') { if (side) H(2, 2, 5, 12, hairD); else { H(2, 3, 12, 11, hairD); } }
+    if (hs === 'medium' && !side) H(2, 3, 12, 7, hairD);
+    if (hs === 'curly' && !side) H(1, 3, 14, 5, hairD);
+    if (hs === 'ponytail' && side) { H(0, 3, 3, 7, hairD); H(1, 3, 2, 6); }
+  }
+
+  // ---- legs + pants + shoes
+  const pantsLeg = (x, y, h, col, colD, outer) => {
+    if (h <= 0) return;
+    if (ps === 'shorts') {
+      const sh = Math.min(h, kid ? 1 : 2);
+      r(x, y, lw, sh, col); r(x, y + sh, lw, h - sh, outer ? skinD : skin);
+    } else {
+      r(x, y, lw, h, col);
+      if (ps === 'jeans') r(outer ? x : x + lw - 1, y, 1, h, botL);
+      if (ps === 'cargo' && h > 2) r(outer ? x : x + lw - 1, y + 1, 1, 2, colD);
+      if (ps === 'trousers') r(x + Math.floor(lw / 2), y, 1, h, shade(col, 0.1));
+      if (ps === 'joggers') r(x, y + h - 1, lw, 1, colD);
+    }
+  };
+  const shoeAt = (x, y, w, dark) => {
+    const sc = dark ? shoeD : shoe;
+    if (ss === 'boots' || ss === 'hightops') r(x, y - 1, w, 1, sc);
+    if (ss === 'sneakers') { r(x, y, w, 1, sc); r(x, y + 1, w, 1, sole); }
+    else if (ss === 'hightops') { r(x, y, w, 1, sc); r(x, y + 1, w, 1, sole); r(x, y - 1, 1, 1, sole); }
+    else if (ss === 'boots') { r(x, y, w, 1, sc); r(x, y + 1, w, 1, '#1a1418'); }
+    else { r(x, y, w, 1, sc); r(x, y + 1, w, 1, shade(sc, -0.35)); }
+  };
+  if (!side) {
+    G.lx.forEach((lx, i) => {
+      const lift = (frame === 1 && i === 0) || (frame === 2 && i === 1) ? 1 : 0;
+      const lh = sitting ? 1 : legH - lift;
+      pantsLeg(lx, legY, lh, i ? botD : bot, botD, i === 0);
+      shoeAt(lx, legY + lh, lw, !!i);
+    });
+  } else {
+    const f = frame === 1 ? 1 : frame === 2 ? -1 : 0;
+    const lh = sitting ? 1 : legH;
+    pantsLeg(6 - f, legY, lh, botD, shade(botD, -0.2), true);
+    shoeAt(6 - f, legY + lh, lw + 1, true);
+    pantsLeg(8 + f, legY, lh, bot, botD, false);
+    shoeAt(8 + f, legY + lh, lw + 1, false);
+  }
+
+  // ---- body + top
+  const waist = fem && !kid;
+  for (let y = 0; y < bh; y++) {
+    const narrow = waist && (y === 3 || y === 4);
+    r(bx + (narrow ? 1 : 0), by + y, bw - (narrow ? 2 : 0), 1, top);
+    r(bx + bw - 1 - (narrow ? 1 : 0), by + y, 1, 1, topD);
+  }
+  if (!up) r(bx + 2, by, bw - 4, 1, topL);
+  const mid = bx + bw / 2;
+  if (ts === 'tshirt' && !up && !side) r(mid - 1, by, 2, 1, skin);
+  if (ts === 'hoodie') {
+    if (up) r(bx + 1, by - 1, bw - 2, 3, topD);
+    else { r(bx + 2, by + bh - 3, bw - 4, 2, topD); if (!side) { r(bx + 2, by, 1, 1, topD); r(bx + bw - 3, by, 1, 1, topD); r(bx + 3, by + 1, 1, 2, '#e6e4f5'); r(bx + bw - 4, by + 1, 1, 2, '#e6e4f5'); } }
+  }
+  if (ts === 'jacket') {
+    if (!up && !side) { r(mid - 1, by, 2, bh, '#e6e4f5'); r(mid - 1, by, 1, bh, shade('#e6e4f5', -0.15)); r(bx + 1, by, 2, 2, topL); r(bx + bw - 3, by, 2, 2, topL); }
+    if (side && !up) r(bx + bw - 2, by, 1, bh, '#e6e4f5');
+    r(bx, by + bh - 1, bw, 1, topD);
+  }
+  if (ts === 'sweater') {
+    for (let x = 0; x < bw; x += 2) r(bx + x, by + bh - 1, 1, 1, topD);
+    if (!up) r(bx + 2, by, bw - 4, 1, topD);
+  }
+  if (ts === 'uniform') {
+    if (!up && !side) { r(mid - 2, by, 1, 2, '#ecebf4'); r(mid + 1, by, 1, 2, '#ecebf4'); r(mid - 1, by, 2, 1, '#ecebf4'); r(mid - 1, by + 1, 2, kid ? 2 : 4, '#8a1a2a'); }
+    if (side && !up) r(bx + bw - 3, by, 2, 1, '#ecebf4');
+    r(bx, by + bh - 2, bw, 1, '#2a2230');
+  }
+  if (ts === 'casual') {
+    if (!up && !side) { r(mid - 2, by, 1, 1, topL); r(mid + 1, by, 1, 1, topL); for (let y = by + 1; y < by + bh; y += 2) r(mid, y, 1, 1, topL); r(bx + 1, by + 2, 2, 1, topD); }
+    if (side && !up) for (let y = by + 1; y < by + bh; y += 2) r(bx + bw - 2, y, 1, 1, topL);
+  }
+
+  // ---- arms (sleeves follow the top)
+  const sleeve = (len) => (ts === 'tshirt' ? Math.min(2, len) : len);
+  const cuff = ts === 'sweater' || ts === 'longsleeve' || ts === 'jacket' ? topD : null;
+  if (!side) {
+    const sw = frame === 1 ? 1 : frame === 2 ? -1 : 0;
+    const armL = bh - 3;
+    [[bx - 1, Math.max(0, sw), sw], [bx + bw, Math.max(0, -sw), -sw]].forEach(([ax, oy2, hand]) => {
+      const sl = sleeve(armL);
+      r(ax, by + 1 + oy2, 1, sl, topD);
+      r(ax, by + 1 + oy2 + sl, 1, armL - sl, skin);
+      if (cuff && sl === armL) r(ax, by + oy2 + armL, 1, 1, shade(top, -0.4));
+      r(ax, by + bh - 2 + hand, 1, 1, skin);
+    });
+  } else {
+    const sw = frame === 1 ? 1 : frame === 2 ? -1 : 0;
+    const armL = bh - 3;
+    const sl = sleeve(armL);
+    r(bx + 3 + sw, by + 1, 2, sl, topD);
+    r(bx + 3 + sw, by + 1 + sl, 2, armL - sl, skin);
+    r(bx + 3 + sw, by + bh - 2, 2, 1, skin);
+  }
+
+  // ---- head
+  r(3, hy + 1, 10, 8, skin);
+  r(4, hy, 8, 10, skin);
+  r(4, hy + 9, 8, 1, skinD);
+
+  // ---- eyes
+  const EC = L.eyeCol, es = L.eyeStyle;
+  if (!up) {
+    if (blink) { if (side) r(10, hy + 6, 2, 1, '#2a1e22'); else { r(4, hy + 6, 2, 1, '#2a1e22'); r(10, hy + 6, 2, 1, '#2a1e22'); } }
+    else if (!side) {
+      if (es === 'big') { r(4, hy + 5, 2, 2, EC); r(4, hy + 5, 1, 1, '#ffffff'); r(10, hy + 5, 2, 2, EC); r(10, hy + 5, 1, 1, '#ffffff'); }
+      else if (es === 'narrow') { r(4, hy + 6, 2, 1, EC); r(10, hy + 6, 2, 1, EC); r(4, hy + 5, 2, 1, skinD); r(10, hy + 5, 2, 1, skinD); }
+      else { r(5, hy + 5, 1, 2, EC); r(10, hy + 5, 1, 2, EC); if (es === 'lashes') { r(4, hy + 4, 1, 1, '#1a1418'); r(11, hy + 4, 1, 1, '#1a1418'); } }
+      if (fem && !kid) { r(4, hy + 8, 1, 1, '#e8a0a0'); r(11, hy + 8, 1, 1, '#e8a0a0'); }
+    } else {
+      if (es === 'big') { r(10, hy + 5, 2, 2, EC); r(10, hy + 5, 1, 1, '#ffffff'); }
+      else if (es === 'narrow') { r(10, hy + 6, 2, 1, EC); r(10, hy + 5, 2, 1, skinD); }
+      else { r(10, hy + 5, 1, 2, EC); if (es === 'lashes') r(11, hy + 4, 1, 1, '#1a1418'); }
+      r(12, hy + 6, 1, 1, skinD);
+      if (fem && !kid) r(10, hy + 8, 1, 1, '#e8a0a0');
+    }
+  }
+
+  // ---- hair
+  const capTop = () => { H(3, 0, 10, 3); H(5, 0, 3, 1, hairL); };
+  if (hs === 'short') {
+    capTop(); H(2, 1, 1, 4); H(13, 1, 1, 4, hairD);
+    if (up) H(3, 0, 10, 7); else if (side) H(3, 2, 4, 4); else H(4, 3, 8, 1);
+  } else if (hs === 'buzz') {
+    H(3, 0, 10, 2, hairD); H(4, 0, 8, 1);
+    if (up) H(3, 0, 10, 6, hairD); else if (side) H(3, 1, 4, 3, hairD); else { H(2, 1, 1, 3, hairD); H(13, 1, 1, 3, hairD); }
+  } else if (hs === 'messy') {
+    H(3, 0, 10, 3); H(2, 1, 12, 2); H(4, -1, 2, 1); H(8, -1, 2, 1); H(11, 0, 2, 1, hairD); H(5, 0, 3, 1, hairL);
+    if (up) { H(2, 0, 12, 9); H(4, 3, 2, 3, hairD); H(9, 4, 2, 3, hairD); }
+    else if (side) { H(2, 2, 5, 6); H(2, 7, 2, 2, hairD); H(8, 3, 4, 1); }
+    else { H(2, 3, 2, 4); H(12, 3, 2, 3, hairD); H(4, 3, 3, 1); H(9, 3, 3, 1); H(7, 3, 1, 1, hairD); }
+  } else if (hs === 'spiky') {
+    H(3, 0, 10, 3); H(2, 1, 12, 2);
+    H(3, -1, 1, 1); H(5, -2, 2, 2); H(8, -2, 2, 2); H(11, -2, 1, 2); H(13, 0, 1, 1, hairD);
+    H(8, -2, 1, 1, hairL); H(5, -2, 1, 1, hairL);
+    if (up) { H(2, 0, 12, 8); H(4, 2, 1, 3, hairD); H(10, 2, 1, 3, hairD); }
+    else if (side) { H(2, 2, 5, 5); H(8, 3, 1, 1); H(10, 3, 2, 1); }
+    else { H(2, 3, 1, 3); H(13, 3, 1, 2, hairD); H(4, 3, 1, 1); H(6, 3, 2, 1); H(10, 3, 2, 1); }
+  } else if (hs === 'curly') {
+    H(2, -1, 12, 4); H(1, 0, 14, 3);
+    if (up) { H(1, 0, 14, 10); H(1, 9, 14, 1, hairD); }
+    else if (side) { H(1, 2, 7, 7); H(8, 3, 4, 1); H(1, 8, 6, 1, hairD); }
+    else { H(1, 3, 2, 5); H(13, 3, 2, 5, hairD); H(3, 3, 10, 1); H(5, 3, 1, 1, hairD); H(9, 3, 1, 1, hairD); }
+    [[3, -1], [7, -1], [11, -1], [1, 2], [14, 2], [5, 1], [10, 1]].forEach(([x, y]) => H(x, y, 1, 1, hairL));
+    if (up) [[3, 4], [8, 5], [12, 3], [5, 8], [10, 8]].forEach(([x, y]) => H(x, y, 1, 1, hairL));
+  } else if (hs === 'ponytail') {
+    capTop(); H(2, 1, 1, 4); H(13, 1, 1, 4, hairD);
+    if (up) { H(3, 0, 10, 7); H(7, 6, 2, 1, '#d84a6a'); H(7, 7, 2, 6); H(8, 8, 1, 5, hairD); }
+    else if (side) { H(3, 2, 4, 4); H(2, 3, 1, 1, '#d84a6a'); }
+    else { H(4, 3, 8, 1); H(13, 5, 1, 4, hairD); }
+  } else if (hs === 'bob') {
+    capTop(); H(2, 1, 12, 2);
+    if (up) { H(2, 0, 12, 9); H(2, 8, 12, 1, hairD); }
+    else if (side) { H(2, 2, 6, 7); H(8, 3, 4, 2); H(2, 8, 5, 1, hairD); }
+    else { H(2, 3, 2, 6); H(12, 3, 2, 6, hairD); H(4, 3, 8, 2); H(4, 4, 1, 1, hairD); H(11, 4, 1, 1, hairD); }
+  } else if (hs === 'sidepart') {
+    capTop(); H(2, 1, 1, 4); H(13, 1, 1, 4, hairD); H(9, 0, 1, 2, hairD);
+    if (up) { H(3, 0, 10, 7); H(9, 0, 1, 4, hairD); }
+    else if (side) { H(3, 2, 4, 4); H(7, 2, 5, 2); H(11, 3, 1, 1, hairD); }
+    else { H(3, 3, 6, 1); H(3, 4, 3, 1); H(10, 3, 3, 1, hairD); }
+  } else if (hs === 'medium') {
+    capTop(); H(2, 1, 12, 2);
+    if (up) { H(2, 0, 12, 11); H(5, 4, 1, 6, hairD); H(10, 4, 1, 6, hairD); }
+    else if (side) { H(2, 2, 6, 9); H(8, 3, 4, 1); H(2, 9, 4, 2, hairD); }
+    else { H(2, 3, 2, 7); H(12, 3, 2, 7, hairD); H(4, 3, 3, 1); H(8, 3, 4, 1); }
+  } else if (hs === 'bun') {
+    capTop(); H(2, 1, 1, 5); H(13, 1, 1, 5, hairD); H(6, -2, 4, 3); H(7, -2, 2, 1, hairL);
+    if (up) H(3, 0, 10, 7); else if (side) H(3, 2, 4, 5); else H(4, 3, 8, 1);
+  } else { // long
+    capTop(); H(2, 1, 12, 2);
+    if (up) { H(2, 0, 12, 14); H(5, 3, 1, 9, hairD); H(10, 3, 1, 9, hairD); }
+    else if (side) { H(2, 2, 6, 12); H(3, 11, 3, 2, hairD); H(8, 3, 4, 1); }
+    else { H(2, 3, 2, 11); H(12, 3, 2, 11, hairD); H(4, 3, 8, 1); H(7, 3, 2, 1, hairD); }
   }
 }
 

@@ -5,6 +5,7 @@ import { audio } from './audio.js';
 import { bridge, useBridge, toast } from './bridge.js';
 import { api, SLOTS } from './api.js';
 import { portrait, nullPortrait, icon } from './art.js';
+import CharCreator from './CharCreator.jsx';
 import { LOOKS, ITEMS, LORE, HIDDEN_LORE, ACH, ENDINGS, CHAPTERS, CREDITS } from './story.js';
 
 const SPEED = { slow: 45, normal: 24, fast: 10, instant: 0 };
@@ -218,7 +219,7 @@ function Archive({ onClose, runOnly }) {
           ))}
         </div>
         <div className="detail">
-          {sel ? <><h3>{LORE[sel].title}</h3><pre>{LORE[sel].text}</pre></> : <p className="muted">Nothing recovered yet.</p>}
+          {sel ? <><h3>{LORE[sel].title}</h3><pre>{G.fmt(LORE[sel].text)}</pre></> : <p className="muted">Nothing recovered yet.</p>}
         </div>
       </div>
     </Panel>
@@ -255,7 +256,7 @@ function Saves({ mode, onClose, onLoaded }) {
                 <div className="sname">{slot === 'auto' ? 'AUTOSAVE' : `SLOT ${slot}`}</div>
                 {meta ? (
                   <div className="smeta">
-                    <b>Chapter {meta.chapter}: {meta.chapterName}</b>
+                    <b>{meta.name ? `${meta.name} · ` : ''}Chapter {meta.chapter}: {meta.chapterName}</b>
                     <span>{meta.place} · {fmtTime(meta.playtime)} played · {fmtDate(meta.date)}</span>
                   </div>
                 ) : <div className="smeta"><span>— empty —</span></div>}
@@ -318,7 +319,7 @@ function Inventory({ onClose }) {
               ))}
             </div>
             <div className="detail">
-              {sel ? (<><h3>{ITEMS[sel].name}</h3><p>{ITEMS[sel].desc}</p>{ITEMS[sel].lore && <pre>{LORE[ITEMS[sel].lore].text}</pre>}</>) : <p className="muted">Select an item.</p>}
+              {sel ? (<><h3>{ITEMS[sel].name}</h3><p>{ITEMS[sel].desc}</p>{ITEMS[sel].lore && <pre>{G.fmt(LORE[ITEMS[sel].lore].text)}</pre>}</>) : <p className="muted">Select an item.</p>}
             </div>
           </div>
         </>
@@ -329,7 +330,7 @@ function Inventory({ onClose }) {
             {notes.length === 0 && <p className="muted">No notes or documents yet.</p>}
             {notes.map((k) => <button key={k} className={(sel === k ? 'on ' : '') + (LORE[k].hidden ? 'hid' : '')} onClick={() => { setSel(k); sfx('move'); }}>{LORE[k].title}</button>)}
           </div>
-          <div className="detail">{sel && LORE[sel] ? <><h3>{LORE[sel].title}</h3><pre>{LORE[sel].text}</pre></> : <p className="muted">Select a document to reread it.</p>}</div>
+          <div className="detail">{sel && LORE[sel] ? <><h3>{LORE[sel].title}</h3><pre>{G.fmt(LORE[sel].text)}</pre></> : <p className="muted">Select a document to reread it.</p>}</div>
         </div>
       )}
       {tab === 'quests' && (
@@ -357,7 +358,7 @@ function ArchiveInline() {
         <p className="muted">Everything you have ever found, across every playthrough.</p>
         {keys.map((k) => <button key={k} className={(sel === k ? 'on ' : '') + (LORE[k].hidden ? 'hid' : '')} onClick={() => setSel(k)}>{LORE[k].title}</button>)}
       </div>
-      <div className="detail">{sel ? <><h3>{LORE[sel].title}</h3><pre>{LORE[sel].text}</pre></> : null}</div>
+      <div className="detail">{sel ? <><h3>{LORE[sel].title}</h3><pre>{G.fmt(LORE[sel].text)}</pre></> : null}</div>
     </div>
   );
 }
@@ -633,7 +634,7 @@ function Title({ onStart, onLoadData }) {
     );
   }
   const items = [
-    ...(latest ? [{ label: 'Continue', note: `Ch.${latest.meta.chapter} · ${fmtTime(latest.meta.playtime)}`, on: cont }] : []),
+    ...(latest ? [{ label: 'Continue', note: `${latest.meta.name ? latest.meta.name + " · " : ""}Ch.${latest.meta.chapter} · ${fmtTime(latest.meta.playtime)}`, on: cont }] : []),
     { label: 'New Game', on: () => (latest ? setConfirmNew(true) : onStart()) },
     { label: 'Load Game', on: () => setPanel('load'), disabled: !latest },
     { label: 'Settings', on: () => setPanel('settings') },
@@ -744,7 +745,9 @@ export default function App404() {
   }, [ui.screen, ready]);
 
   const closeMenu = useCallback(() => { audio.duck(1, 0.3); bridge.set({ menu: null }); }, []);
-  const startNew = () => { sfx('boot'); G.startGame(null); };
+  const [creating, setCreating] = useState(false);
+  const startNew = () => { sfx('select'); setCreating(true); };
+  const beginGame = (char) => { setCreating(false); G.startGame(null, char); };
   const loadData = (d) => G.startGame(d);
   const endDone = () => { if (ui.ending?.replay) bridge.set({ ending: null }); else G.quitToTitle(); };
   const menuOpen = !!ui.menu;
@@ -759,7 +762,8 @@ export default function App404() {
           <div className="warn">This game contains flashing lights, glitch effects and psychological horror themes.<br />Headphones recommended. Flashing can be reduced in Settings.</div>
         </div>
       )}
-      {ui.screen === 'title' && <Title onStart={startNew} onLoadData={loadData} />}
+      {ui.screen === 'title' && !creating && <Title onStart={startNew} onLoadData={loadData} />}
+      {ui.screen === 'title' && creating && <CharCreator onBack={() => setCreating(false)} onStart={beginGame} />}
       {ui.screen === 'game' && (
         <>
           {ui.hud && !ui.card && <Hud ui={ui} />}
