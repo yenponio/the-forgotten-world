@@ -2,10 +2,9 @@
 
 *Some things were never meant to be remembered.*
 
-**404: The Forgotten World** is a 30-minute pixel-art psychological horror game where you wake up in a mysterious room with no memories. Outside is a snowy town where houses disappear, villagers repeat themselves, and a mysterious entity called **The Null** is slowly deleting the world.
+404: The Forgotten World is a 30-minute pixel-art psychological horror game where you wake up in a mysterious room with no memories. Outside is a snowy town where houses disappear, villagers repeat themselves, and a mysterious entity called The Null is slowly deleting the world.
 
-## Features
-
+**Features**
 - Character creation with customizable name, appearance, hair, eyes, and clothing.
 - 7 story chapters with cinematic scenes and dialogue.
 - 3 puzzles with clues and hidden passwords.
@@ -17,17 +16,15 @@
 - 5 different endings based on player choices.
 - Settings for audio, text speed, fullscreen, and visual effects.
 
-## Endings
+**Endings**
+- A: Reboot
+- B: Delete
+- C: The Last File (Secret Ending)
+- D: Her Turn
+- E: The Keeper
 
-1. **Reboot**
-2. **Delete**
-3. **The Last File** – Secret ending.
-4. **Her Turn**
-5. **The Keeper**
-
-## Technologies
-
+**Technologies**
 - React + Vite
 - Python + Flask
 - HTML Canvas
-- Original pixel art and synthesized audio.
+- Original pixel art and synthesized audio
